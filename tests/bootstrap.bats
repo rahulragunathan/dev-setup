@@ -1,0 +1,87 @@
+#!/usr/bin/env bats
+# Every run uses a fake HOME, a fake Code tree and a PATH holding only fakes plus the system
+# directories, so nothing here reads or writes the real machine.
+
+setup() {
+  T="$(mktemp -d)"
+  CODE="$T/Code"
+  mkdir -p "$CODE/dev-setup" "$CODE/Skills/alpha" "$CODE/Skills/beta" "$CODE/Skills/notes" "$T/home" "$T/bin"
+  cp "$BATS_TEST_DIRNAME/../bootstrap.sh" "$BATS_TEST_DIRNAME/../install-link.sh" "$CODE/dev-setup/"
+  cp "$BATS_TEST_DIRNAME/../markdownlint.jsonc" "$CODE/dev-setup/" 2>/dev/null || true
+  echo "# alpha" > "$CODE/Skills/alpha/SKILL.md"
+  echo "# beta" > "$CODE/Skills/beta/SKILL.md"
+  echo "not a skill" > "$CODE/Skills/notes/README.md"
+  ln -s "$(command -v python3)" "$T/bin/python3"
+  # brew records what it was asked to install; every tool starts present.
+  printf '#!/bin/sh\necho "$*" >> "%s"\n' "$T/brew.log" > "$T/bin/brew"
+  for tool in markdownlint-cli2 bats gh; do printf '#!/bin/sh\n' > "$T/bin/$tool"; done
+  chmod +x "$T/bin/"*
+}
+teardown() { rm -rf "$T"; }
+
+boot() {
+  HOME="$T/home" PATH="$T/bin:/usr/bin:/bin" run /bin/bash "$CODE/dev-setup/bootstrap.sh"
+}
+
+@test "links ~/.claude/skills to the Skills folder beside the hub" {
+  boot
+  [ "$status" -eq 0 ]
+  [ -L "$T/home/.claude/skills" ]
+  [ "$(cd "$T/home/.claude/skills" && pwd -P)" = "$(cd "$CODE/Skills" && pwd -P)" ]
+}
+
+@test "links each folder holding a SKILL.md into CODEX_SKILLS_DIR, and nothing else" {
+  CODEX_SKILLS_DIR="$T/home/codex-skills" boot
+  [ "$status" -eq 0 ]
+  [ "$(cd "$T/home/codex-skills/alpha" && pwd -P)" = "$(cd "$CODE/Skills/alpha" && pwd -P)" ]
+  [ "$(cd "$T/home/codex-skills/beta" && pwd -P)" = "$(cd "$CODE/Skills/beta" && pwd -P)" ]
+  [ ! -e "$T/home/codex-skills/notes" ]
+}
+
+@test "without CODEX_SKILLS_DIR it says it skipped Codex and links nothing for it" {
+  boot
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"CODEX_SKILLS_DIR not set"* ]] || false
+  [ -z "$(find "$T/home" -name alpha)" ]
+}
+
+@test "installs only the tools that are missing" {
+  rm "$T/bin/markdownlint-cli2" "$T/bin/gh"
+  boot
+  [ "$status" -eq 0 ]
+  [ "$(cat "$T/brew.log")" = "install markdownlint-cli2
+install gh" ]
+}
+
+@test "a failed install stops the run with a non-zero status" {
+  rm "$T/bin/gh"
+  printf '#!/bin/sh\nexit 1\n' > "$T/bin/brew"
+  boot
+  [ "$status" -ne 0 ]
+}
+
+@test "writes the pinned markdownlint config only when none exists" {
+  boot
+  [ "$status" -eq 0 ]
+  grep -q '"MD013": false' "$T/home/.markdownlint.jsonc"
+  echo '{ "mine": true }' > "$T/home/.markdownlint.jsonc"
+  boot
+  [ "$status" -eq 0 ]
+  [ "$(cat "$T/home/.markdownlint.jsonc")" = '{ "mine": true }' ]
+}
+
+@test "a second run consumes no backup" {
+  CODEX_SKILLS_DIR="$T/home/codex-skills" boot
+  CODEX_SKILLS_DIR="$T/home/codex-skills" boot
+  [ "$status" -eq 0 ]
+  [ ! -e "$T/home/.claude/skills.local.bak" ]
+  [ ! -e "$T/home/codex-skills/alpha.local.bak" ]
+}
+
+@test "a missing Skills folder fails before linking anything" {
+  rm -r "$CODE/Skills"
+  boot
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"NO SKILLS FOLDER"* ]] || false
+  [ ! -e "$T/home/.claude/skills" ]
+}

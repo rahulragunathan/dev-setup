@@ -1,0 +1,16 @@
+{
+  // Long prose lines are the house style. The VS Code extension turns this
+  // rule off by default and the CLI leaves it on, so pin it off for parity.
+  "MD013": false,
+
+  // Roadmap files use explicit <a id="ki-01"></a> anchors rather than
+  // derived heading slugs.
+  "MD033": { "allowed_elements": ["a"] },
+
+  // Keep a Changelog repeats Added/Changed/Fixed/Removed under every version.
+  "MD024": { "siblings_only": true },
+
+  // Numbered steps deliberately continue across headings, so auto-renumbering
+  // breaks cross-references such as "step 5 already removed the remote branch".
+  "MD029": false
+}

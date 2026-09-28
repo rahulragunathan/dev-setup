@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# First step on a new machine: make the skills loadable by Claude Code and Codex, and install
+# the tools every skill assumes. Tool configuration belongs to claude-setup and codex-setup.
+set -uo pipefail
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+CODE_ROOT="${CODE_ROOT:-$(dirname -- "$HERE")}"
+SKILLS="$CODE_ROOT/Skills"
+[ -d "$SKILLS" ] || { echo "NO SKILLS FOLDER: $SKILLS" >&2; exit 1; }
+
+# Claude Code loads every top-level folder under ~/.claude/skills, so one link covers them all.
+bash "$HERE/install-link.sh" "$SKILLS" "$HOME/.claude/skills" || exit 1
+
+# Codex keeps its own .system folder in its skills directory, so each skill gets its own link.
+# Which directory Codex reads is confirmed in codex-setup; until then the caller names it.
+if [ -n "${CODEX_SKILLS_DIR:-}" ]; then
+  for d in "$SKILLS"/*/; do
+    [ -f "$d/SKILL.md" ] || continue
+    bash "$HERE/install-link.sh" "$d" "$CODEX_SKILLS_DIR/$(basename -- "$d")" || exit 1
+  done
+else
+  echo "CODEX_SKILLS_DIR not set — skipping Codex skill links"
+fi
+
+for pair in markdownlint-cli2:markdownlint-cli2 bats:bats-core gh:gh; do
+  command -v "${pair%%:*}" >/dev/null 2>&1 && continue
+  brew install "${pair#*:}" || { echo "INSTALL FAILED: ${pair#*:}" >&2; exit 1; }
+done
+
+[ -e "$HOME/.markdownlint.jsonc" ] || cp "$HERE/markdownlint.jsonc" "$HOME/.markdownlint.jsonc" || exit 1
+echo "bootstrap done — restart Claude Code and Codex, then run claude-setup and codex-setup"

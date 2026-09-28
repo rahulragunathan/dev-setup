@@ -1,0 +1,5 @@
+*.code-workspace
+*.pyc
+.DS_Store
+RCLONE_TEST
+__pycache__/
