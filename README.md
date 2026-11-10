@@ -18,7 +18,7 @@ global standards. Each setup skill is its own repo under `Code/Skills/`.
    Codex too.
 3. Quit and reopen Claude Code (Cmd+Q, not Reload Window) and Codex.
 4. In Claude Code, run `/claude-setup`. In Codex, run codex-setup.
-5. Run `/drive-backup` to install the transcript backup.
+5. Run `/claude-backup` to install the transcript backup.
 6. Run `/project-env` in each project that needs a Python or Node environment.
 
 `bootstrap.sh` is safe to rerun. It does only what must happen before any skill can load. Tool
