@@ -62,6 +62,8 @@
 
 - **Don't read files that are likely to hold secrets** — `.env` and `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `credentials*`, `.netrc`, `.npmrc`, `id_rsa*`, `id_ed25519*` — unless I ask for it. If a task looks like it needs one, name the file and say why instead of opening it. Reading a secret into the transcript has already sent it.
 - This is a habit, not a sandbox. A broad `grep -r` or a directory dump can surface the same content incidentally, so narrow the search rather than filtering the output afterwards.
+- **Code reads secrets; you never do.** When setting up access to a database, an API or any other service, write the script or config so it loads credentials from the environment or a secret file at run time. Never print, `cat`, echo or paste a secret into the conversation, and never put one on a command line: an approved command can be saved word for word as a permission rule.
+- **Every repo's own `.gitignore` lists `.claude/`, explicitly.** A project's `.claude/` folder holds per-machine permission rules, and those can contain such commands. Put `.claude/` in a new repo's first `.gitignore`; in an existing repo whose `.gitignore` lacks it, add the line as part of your change. Never stage anything under `.claude/` unless I ask for that file by name.
 
 ### Model tiering
 

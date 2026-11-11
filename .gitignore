@@ -1,3 +1,4 @@
+.claude/
 *.code-workspace
 *.pyc
 .DS_Store
