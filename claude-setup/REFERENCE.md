@@ -25,7 +25,7 @@ Why each rule in `SKILL.md` exists, and how to debug "I allow-listed it but stil
 ## Plugin & skills loading
 
 - **Two load paths.** Loose skills (`drawio` and each setup skill) load via the `~/.claude/skills` → Drive `Skills/` **symlink** that `dev-setup/bootstrap.sh` makes (every subfolder with a top-level `SKILL.md`). The `dev-skills` plugin loads from a **local marketplace**: its own repo under Drive `Plugins/`, reached through the `~/.claude/dev-skills` symlink. A plugin folder is not picked up by the skills symlink because it has no top-level `SKILL.md`, so nothing loads twice.
-- **Plugin skills are namespaced** in Claude Code (`/dev-skills:phase-workflow`); the skills themselves refer to each other by bare name, because Codex has no namespace.
+- **Plugin skills are namespaced** in Claude Code (`/dev-skills:phase-workflow`); the global standards name them that way too (`dev-skills:phase-workflow`, `superpowers:brainstorming`). Each mention says where a rule's detail lives, so the rule still holds for a tool that cannot load the skill.
 - **`enabledPlugins` is machine-local.** It lives in that machine's `settings.json` and is not synced — so each machine runs `/plugin marketplace add` + `/plugin install` once. This is intentional (lets a machine opt out).
 - **Local marketplace.** `Plugins/dev-skills/.claude-plugin/marketplace.json` declares the `dev-skills` marketplace and lists the plugin with `source: "./"`. Re-run `/plugin marketplace add` after moving the folder.
 

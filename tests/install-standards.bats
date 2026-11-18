@@ -279,4 +279,6 @@ new_block() { printf '%s\n%s\n%s\n' "$OPEN" "$1" "$CLOSE"; }
   run env PATH="$TEST_TMP/bin:$PATH" bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
   [ "$status" -eq 1 ]
   cmp "$TARGET" "$TEST_TMP/before"
+  # red if the refusal is silent: the user then sees no reason it stopped
+  [[ "$output" == *"ASSEMBLE FAILED"* ]] || false
 }

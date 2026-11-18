@@ -41,3 +41,5 @@ repo.
 ### Removed
 
 - `standards.md`, replaced by `standards/`.
+- The `license: MIT` field in `claude-setup`'s frontmatter. dev-setup is a private repo with no
+  LICENSE file.

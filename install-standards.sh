@@ -113,8 +113,9 @@ PYCODE
     open_line="$(grep -nE "$OPEN_RE" "$TARGET" | cut -d: -f1)"
     close_line="$(awk -v s="$open_line" -v c="$CLOSE_RE" 'NR >= s && $0 ~ c { print NR; exit }' "$TARGET")"
     [ -n "$close_line" ] || { echo "NO CLOSING MARKER AFTER THE OPENING MARKER — refusing"; exit 1; }
-    # Every read must succeed; a successful tail cannot excuse a failed prefix.
-    { if [ "$open_line" -gt 1 ]; then head -n "$((open_line - 1))" "$TARGET" || exit 1; fi
+    # Every read must succeed; a successful tail cannot excuse a failed prefix. Stdout is the
+    # candidate file here, so the message goes to stderr.
+    { if [ "$open_line" -gt 1 ]; then head -n "$((open_line - 1))" "$TARGET" || { echo "ASSEMBLE FAILED — cannot read the lines above the block" >&2; exit 1; }; fi
       cat "$CANON" && tail -n +"$((close_line + 1))" "$TARGET"; } > "$TMP" \
       || { echo "ASSEMBLE FAILED"; exit 1; }
   fi

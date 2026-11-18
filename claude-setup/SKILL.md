@@ -1,7 +1,6 @@
 ---
 name: claude-setup
 description: Set up or refresh Claude Code configuration on a machine — settings allowlist and denylist, deny rules for this machine's private folders, plugin pruning, the global standards in ~/.claude/CLAUDE.md as a managed block, and registering the dev-skills plugin. Use when configuring a new machine, updating the standards, or cutting down permission prompts. It lives in dev-setup; run dev-setup's bootstrap.sh first, which links the skills, this one included, and installs the shared tools.
-license: MIT
 ---
 
 # claude-setup
