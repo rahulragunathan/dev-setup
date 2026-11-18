@@ -1,0 +1,284 @@
+#!/usr/bin/env bats
+#
+# The standards installer writes the file loaded into every session, and its
+# prose predecessor corrupted that file once. USER-CONTENT is the canary: text
+# kept outside the managed block. If it disappears, the installer took more than
+# its own block.
+
+setup() {
+  export TEST_TMP="$(mktemp -d)"
+  export HOME="$TEST_TMP/home"
+  export TARGET="$HOME/.claude/CLAUDE.md"
+  mkdir -p "$HOME/.claude"
+  local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  export SCRIPT="$(dirname "$here")/install-standards.sh"
+  export STANDARDS="$(dirname "$here")/standards"
+  export CORE="$TEST_TMP/core.md" TOOL="$TEST_TMP/tool.md"
+  printf '# Global standards\n\n## Shell commands\n\n- Always double-quote paths.\n' > "$CORE"
+  printf '## Claude Code\n\n- Prefer Grep.\n' > "$TOOL"
+  OPEN='<!-- >>> global standards (managed by dev-setup) >>> -->'
+  CLOSE='<!-- <<< global standards <<< -->'
+  OLD_OPEN='<!-- >>> localclaude standards v0 >>> -->'
+  OLD_CLOSE='<!-- <<< localclaude standards <<< -->'
+}
+
+teardown() { cd /; [ -n "${TEST_TMP:-}" ] && chmod -R u+w "$TEST_TMP" 2>/dev/null; rm -rf "$TEST_TMP"; }
+
+# A mid-test `! grep` never fails a bats test; this does.
+absent() { if grep -q -- "$1" "$2"; then echo "unexpected '$1' in $2" >&2; return 1; fi; }
+canary_survives() { grep -q 'USER-CONTENT' "$TARGET"; }
+markers_balanced() {
+  [ "$(grep -cxF "$OPEN" "$TARGET")" -eq 1 ] &&
+  [ "$(grep -cxF "$CLOSE" "$TARGET")" -eq 1 ] &&
+  [ "$(grep -c 'localclaude standards' "$TARGET")" -eq 0 ]
+}
+new_block() { printf '%s\n%s\n%s\n' "$OPEN" "$1" "$CLOSE"; }
+
+@test "missing file: creates one block holding core then tool" {
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  markers_balanced
+  [ "$(grep -n 'Always double-quote paths' "$TARGET" | cut -d: -f1)" -lt "$(grep -n '^## Claude Code' "$TARGET" | cut -d: -f1)" ]
+}
+
+@test "new markers present: replaces the block and keeps content on both sides" {
+  { echo "USER-CONTENT above"; echo; new_block "stale body"; echo; echo "USER-CONTENT below"; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  markers_balanced
+  grep -q 'USER-CONTENT above' "$TARGET"
+  grep -q 'USER-CONTENT below' "$TARGET"
+  absent 'stale body' "$TARGET"
+}
+
+@test "old localclaude block: replaced once, no second block, user content kept" {
+  { echo "USER-CONTENT above"; echo "$OLD_OPEN"; echo "stale body"; echo "$OLD_CLOSE"; echo "USER-CONTENT below"; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  markers_balanced
+  grep -q 'USER-CONTENT above' "$TARGET"
+  grep -q 'USER-CONTENT below' "$TARGET"
+  absent 'stale body' "$TARGET"
+}
+
+@test "old and new markers together: refuses and changes nothing" {
+  { echo "$OLD_OPEN"; echo "old"; echo "$OLD_CLOSE"; new_block "new"; echo "USER-CONTENT"; } > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"OLD AND NEW MARKERS"* ]] || false
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "old block missing its closing marker: refuses, not treated as unmarked" {
+  { echo "$OLD_OPEN"; echo "stale"; echo "USER-CONTENT"; } > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MARKER MISMATCH"* ]] || false
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "an old .localclaude.bak is neither modified nor reused" {
+  { echo "USER-CONTENT"; new_block "stale"; } > "$TARGET"
+  echo KEEP > "$TARGET.localclaude.bak"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TARGET.localclaude.bak")" = KEEP ]
+  grep -q 'stale' "$TARGET.standards.bak"
+}
+
+@test "a tool file without a final newline still gets a whole-line closing marker" {
+  printf '## Claude Code\n\n- Prefer Grep.' > "$TOOL"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  markers_balanced
+  grep -qx -- '- Prefer Grep.' "$TARGET"
+}
+
+@test "a standards file holding a marker line is refused before any write" {
+  { cat "$CORE"; echo "$CLOSE"; } > "$TEST_TMP/bad.md"
+  run bash "$SCRIPT" "$TEST_TMP/bad.md" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"CONTAINS A MARKER LINE"* ]] || false
+  [ ! -e "$TARGET" ]
+}
+
+@test "a missing standards file is refused before any write" {
+  run bash "$SCRIPT" "$TEST_TMP/nope.md" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [ ! -e "$TARGET" ]
+}
+
+@test "the real standards files install with both headings, core first" {
+  run bash "$SCRIPT" "$STANDARDS/core.md" "$STANDARDS/claude.md" "$TARGET"
+  [ "$status" -eq 0 ]
+  markers_balanced
+  [ "$(grep -n '^# Global standards' "$TARGET" | cut -d: -f1)" -lt "$(grep -n '^## Claude Code' "$TARGET" | cut -d: -f1)" ]
+}
+
+@test "no markers: --adopt appends without disturbing existing content" {
+  printf 'USER-CONTENT only\n' > "$TARGET"
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  canary_survives
+  markers_balanced
+}
+
+@test "closing marker deleted by hand: refuses and changes nothing" {
+  { echo "$OPEN"; echo "stale body"; echo "USER-CONTENT below the missing close"; } > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MARKER MISMATCH"* ]] || false
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "opening marker deleted by hand: refuses and changes nothing" {
+  { echo "USER-CONTENT above"; echo "stale body"; echo "$CLOSE"; } > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "prose quoting a marker prefix is not mistaken for a delimiter" {
+  { echo "USER-CONTENT above"
+    echo "See the \`<!-- >>> global standards\` marker for details."
+    new_block "stale body"
+    echo "USER-CONTENT below"; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  markers_balanced
+  canary_survives
+  grep -q 'See the' "$TARGET"
+  absent 'stale body' "$TARGET"
+}
+
+@test "a backup is written before any modification" {
+  { echo "USER-CONTENT"; new_block "stale"; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  grep -q 'stale' "$TARGET.standards.bak"
+}
+
+@test "re-running is idempotent" {
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"; [ "$status" -eq 0 ]
+  cp "$TARGET" "$TEST_TMP/first"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"; [ "$status" -eq 0 ]
+  cmp "$TARGET" "$TEST_TMP/first"
+}
+
+@test "a symlinked target is refused, not written through" {
+  printf 'SECRET-CANARY\n' > "$TEST_TMP/real.md"
+  ln -s "$TEST_TMP/real.md" "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  grep -q 'SECRET-CANARY' "$TEST_TMP/real.md"
+  absent 'global standards' "$TEST_TMP/real.md"
+}
+
+@test "a dangling symlink target is refused, not written through" {
+  printf 'USER-CONTENT outside the config dir\n' > "$TEST_TMP/outside.md"
+  ln -s "$TEST_TMP/absent.md" "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"SYMLINK"* ]] || false
+  [ ! -e "$TEST_TMP/absent.md" ]
+}
+
+@test "two managed blocks: refuses and changes nothing" {
+  { new_block "USER-CONTENT first block"; new_block "second block"; } > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"TWO MANAGED BLOCKS"* ]] || false
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "a line starting with the marker text is not treated as a marker" {
+  { echo "# My notes"; echo
+    echo "$OPEN this line is prose, not a marker"
+    echo "USER-CONTENT must survive"
+    echo "$CLOSE"; echo; echo "More USER-CONTENT below."; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  grep -q 'USER-CONTENT must survive' "$TARGET"
+  grep -q 'More USER-CONTENT below' "$TARGET"
+}
+
+@test "complete block: prefix prose before and inside does not delimit replacement" {
+  { echo '<!-- >>> global standards quoted prose'
+    echo "$OPEN"
+    echo '<!-- <<< global standards quoted prose'
+    echo 'STALE'
+    echo "$CLOSE"
+    echo 'USER-CONTENT'; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  grep -q 'quoted prose' "$TARGET"
+  absent 'STALE' "$TARGET"
+  canary_survives
+}
+
+@test "unmarked file without --adopt: refuses, target and backup untouched" {
+  printf '# My rules\n\n## Command conventions\n\nStale instructions\n' > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"--adopt"* ]] || false
+  cmp "$TARGET" "$TEST_TMP/before"
+  [ ! -e "$TARGET.standards.bak" ]
+}
+
+@test "--adopt preserves personal headings shared with the standards" {
+  printf '## Shell commands\n\nUSER-CONTENT\n' > "$TARGET"
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  canary_survives
+  markers_balanced
+}
+
+@test "unreadable adopted input refuses without appending standards" {
+  printf 'USER-CONTENT\n' > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  mkdir "$TEST_TMP/bin"
+  printf '#!/bin/sh\nexit 127\n' > "$TEST_TMP/bin/python3"
+  chmod +x "$TEST_TMP/bin/python3"
+  PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "a backup symlink cannot overwrite unrelated content" {
+  echo USER-CONTENT > "$TARGET"
+  echo KEEP > "$TEST_TMP/canary"
+  ln -s "$TEST_TMP/canary" "$TARGET.standards.bak"
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  [ "$(cat "$TEST_TMP/canary")" = KEEP ]
+  [ "$(cat "$TARGET")" = USER-CONTENT ]
+}
+
+@test "a hardlinked backup cannot overwrite unrelated content" {
+  echo USER-CONTENT > "$TARGET"
+  echo KEEP > "$TEST_TMP/canary"
+  ln "$TEST_TMP/canary" "$TARGET.standards.bak"
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_TMP/canary")" = KEEP ]
+  [ "$(cat "$TARGET.standards.bak")" = USER-CONTENT ]
+}
+
+@test "a failed prefix read refuses without losing personal content" {
+  { echo USER-CONTENT; new_block "stale"; echo SUFFIX; } > "$TARGET"
+  cp "$TARGET" "$TEST_TMP/before"
+  mkdir "$TEST_TMP/bin"
+  printf '#!/bin/bash\nif [ "$#" -eq 3 ]; then exit 1; fi\nexec /usr/bin/head "$@"\n' > "$TEST_TMP/bin/head"
+  chmod +x "$TEST_TMP/bin/head"
+  run env PATH="$TEST_TMP/bin:$PATH" bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ]
+  cmp "$TARGET" "$TEST_TMP/before"
+  # red if the refusal is silent: the user then sees no reason it stopped
+  [[ "$output" == *"ASSEMBLE FAILED"* ]] || false
+}

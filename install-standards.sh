@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# install-standards.sh — install the global standards into an agent's instructions file.
+#
+# Joins the shared standards with one tool's section and writes them as a marked
+# block, so a rerun replaces the block rather than appending. The prose procedure
+# this replaced corrupted ~/.claude/CLAUDE.md once: a truncated marker quoted in
+# the prose was matched instead of the real delimiter.
+#
+# Usage:
+#   install-standards.sh [--adopt] <core-file> <tool-file> [target]
+#     target defaults to $HOME/.claude/CLAUDE.md
+#
+# Exit 0  block installed or already current
+# Exit 1  refused — the target is in a state this script will not guess at
+#
+# It refuses rather than repairs when marker counts disagree. A file with one
+# opening marker and no closing marker is ambiguous: the user may have deleted
+# the closing line by hand, and every automatic reading of that loses content.
+
+set -uo pipefail
+
+OPEN_LINE='<!-- >>> global standards (managed by dev-setup) >>> -->'
+CLOSE_LINE='<!-- <<< global standards <<< -->'
+# Whole-line patterns. A prefix match let prose at column zero count as a marker
+# and, paired with a real closing line, replace content that was not its own.
+NEW_OPEN_RE='^<!-- >>> global standards.*>>> -->$'
+NEW_CLOSE_RE='^<!-- <<< global standards <<< -->$'
+# Blocks installed before dev-setup existed carry the old name; a rerun replaces one once.
+OLD_OPEN_RE='^<!-- >>> localclaude standards.*>>> -->$'
+OLD_CLOSE_RE='^<!-- <<< localclaude standards <<< -->$'
+ANY_MARKER_RE="$NEW_OPEN_RE|$NEW_CLOSE_RE|$OLD_OPEN_RE|$OLD_CLOSE_RE"
+
+USAGE='usage: install-standards.sh [--adopt] <core-file> <tool-file> [target]'
+ADOPT=0
+if [ "${1:-}" = --adopt ]; then ADOPT=1; shift; fi
+CORE="${1:?$USAGE}"
+TOOL="${2:?$USAGE}"
+TARGET="${3:-$HOME/.claude/CLAUDE.md}"
+
+CANON="" TMP="" BACKUP_TMP=""
+cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
+trap cleanup EXIT
+
+count() { grep -cE "$1" "$2" || true; }
+# Exactly one new-style block and no old marker: the state every write must leave.
+one_new_block() {
+  [ "$(count "$NEW_OPEN_RE" "$1")" = 1 ] && [ "$(count "$NEW_CLOSE_RE" "$1")" = 1 ] &&
+    [ "$(count "$OLD_OPEN_RE|$OLD_CLOSE_RE" "$1")" = 0 ]
+}
+
+for f in "$CORE" "$TOOL"; do
+  [ -f "$f" ] || { echo "STANDARDS FILE NOT FOUND: $f"; exit 1; }
+  # A marker line inside a source would split the installed block on the next run.
+  [ "$(count "$ANY_MARKER_RE" "$f")" = 0 ] || { echo "STANDARDS FILE CONTAINS A MARKER LINE: $f"; exit 1; }
+done
+core_text="$(cat "$CORE")" || { echo "CANNOT READ $CORE"; exit 1; }
+tool_text="$(cat "$TOOL")" || { echo "CANNOT READ $TOOL"; exit 1; }
+CANON="$(mktemp "${TMPDIR:-/tmp}/standards.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
+# $(cat) drops trailing newlines, so each part ends on exactly one: a source
+# without a final newline cannot glue the closing marker onto its last line.
+printf '%s\n' "$OPEN_LINE" "$core_text" "" "$tool_text" "$CLOSE_LINE" > "$CANON" \
+  || { echo "CANNOT ASSEMBLE STANDARDS"; exit 1; }
+
+mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit 1; }
+
+# Test the link before testing existence: a dangling symlink satisfies `! -e`,
+# so the create path would follow it and write outside the config directory.
+[ -L "$TARGET" ] && { echo "TARGET IS A SYMLINK — refusing to write through it"; exit 1; }
+
+if [ ! -e "$TARGET" ]; then
+  cat "$CANON" > "$TARGET" || { echo "WRITE FAILED"; exit 1; }
+  echo "created"
+else
+  [ -f "$TARGET" ] || { echo "TARGET IS NOT A REGULAR FILE"; exit 1; }
+
+  n_new=$(( $(count "$NEW_OPEN_RE" "$TARGET") + $(count "$NEW_CLOSE_RE" "$TARGET") ))
+  n_old=$(( $(count "$OLD_OPEN_RE" "$TARGET") + $(count "$OLD_CLOSE_RE" "$TARGET") ))
+  if [ "$n_new" -gt 0 ] && [ "$n_old" -gt 0 ]; then
+    echo "OLD AND NEW MARKERS in $TARGET — cannot tell which block is current."
+    echo "Delete the stale one by hand; refusing to edit."
+    exit 1
+  fi
+  if [ "$n_old" -gt 0 ]; then OPEN_RE="$OLD_OPEN_RE"; CLOSE_RE="$OLD_CLOSE_RE"
+  else OPEN_RE="$NEW_OPEN_RE"; CLOSE_RE="$NEW_CLOSE_RE"; fi
+
+  n_open="$(count "$OPEN_RE" "$TARGET")"
+  n_close="$(count "$CLOSE_RE" "$TARGET")"
+  if [ "$n_open" != "$n_close" ]; then
+    echo "MARKER MISMATCH in $TARGET — $n_open opening, $n_close closing."
+    echo "Repair the block by hand; refusing to edit."
+    exit 1
+  fi
+  if [ "$n_open" -gt 1 ]; then
+    # Two blocks means an earlier run appended where it should have replaced,
+    # and picking one silently discards the other.
+    echo "TWO MANAGED BLOCKS in $TARGET — cannot tell which is current."
+    echo "Delete the stale one by hand; refusing to edit."
+    exit 1
+  fi
+
+  TMP="$(mktemp "${TMPDIR:-/tmp}/instructions.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
+
+  if [ "$n_open" = "0" ]; then
+    # Unmarked bytes carry no ownership information, whatever their headings.
+    [ "$ADOPT" = 1 ] || { echo "UNMARKED FILE — review and reconcile it, then use --adopt; target unchanged" >&2; exit 1; }
+    python3 - "$TARGET" <<'PYCODE' || { echo "UNREADABLE TARGET — target unchanged" >&2; exit 1; }
+import pathlib, sys
+pathlib.Path(sys.argv[1]).read_text()
+PYCODE
+    { cat "$TARGET" && printf '\n' && cat "$CANON"; } > "$TMP" || { echo "ASSEMBLE FAILED"; exit 1; }
+  else
+    # head/tail/cat, not awk -v: the block is multi-line, and awk -v truncates it.
+    open_line="$(grep -nE "$OPEN_RE" "$TARGET" | cut -d: -f1)"
+    close_line="$(awk -v s="$open_line" -v c="$CLOSE_RE" 'NR >= s && $0 ~ c { print NR; exit }' "$TARGET")"
+    [ -n "$close_line" ] || { echo "NO CLOSING MARKER AFTER THE OPENING MARKER — refusing"; exit 1; }
+    # Every read must succeed; a successful tail cannot excuse a failed prefix. Stdout is the
+    # candidate file here, so the message goes to stderr.
+    { if [ "$open_line" -gt 1 ]; then head -n "$((open_line - 1))" "$TARGET" || { echo "ASSEMBLE FAILED — cannot read the lines above the block" >&2; exit 1; }; fi
+      cat "$CANON" && tail -n +"$((close_line + 1))" "$TARGET"; } > "$TMP" \
+      || { echo "ASSEMBLE FAILED"; exit 1; }
+  fi
+
+  # Verify the candidate before it replaces anything.
+  one_new_block "$TMP" || { echo "CANDIDATE REJECTED — marker counts are wrong; $TARGET untouched"; exit 1; }
+  diff -q <(awk -v o="$NEW_OPEN_RE" -v c="$NEW_CLOSE_RE" '$0 ~ o{p=1} p{print} $0 ~ c&&p{exit}' "$TMP") "$CANON" >/dev/null \
+    || { echo "CANDIDATE REJECTED — block differs from the standards; $TARGET untouched"; exit 1; }
+
+  BACKUP="$TARGET.standards.bak"
+  [ ! -L "$BACKUP" ] && { [ ! -e "$BACKUP" ] || [ -f "$BACKUP" ]; } \
+    || { echo "BACKUP IS NOT A REGULAR FILE — refusing"; exit 1; }
+  # Replace the backup inode instead of writing through a possible hard link.
+  BACKUP_TMP="$(mktemp "${TARGET}.backup.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
+  cp -p "$TARGET" "$BACKUP_TMP" && mv "$BACKUP_TMP" "$BACKUP" || { echo "BACKUP FAILED"; exit 1; }
+
+  mv "$TMP" "$TARGET" || { echo "REPLACE FAILED"; exit 1; }
+  echo "reconciled"
+fi
+
+# Final check on whichever path ran, including create.
+one_new_block "$TARGET" || { echo "VERIFY FAILED — marker counts are wrong after write"; exit 1; }
+exit 0

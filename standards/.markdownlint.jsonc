@@ -1,0 +1,2 @@
+// The tool files are fragments: install-standards.sh joins each under core.md's top-level heading.
+{ "extends": "../markdownlint.jsonc", "MD041": false }

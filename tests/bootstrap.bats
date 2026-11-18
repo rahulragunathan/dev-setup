@@ -11,6 +11,9 @@ setup() {
   echo "# alpha" > "$CODE/Skills/alpha/SKILL.md"
   echo "# beta" > "$CODE/Skills/beta/SKILL.md"
   echo "not a skill" > "$CODE/Skills/notes/README.md"
+  # claude-setup lives in the hub; bootstrap links it into Skills.
+  mkdir -p "$CODE/dev-setup/claude-setup"
+  echo "# claude-setup" > "$CODE/dev-setup/claude-setup/SKILL.md"
   ln -s "$(command -v python3)" "$T/bin/python3"
   # brew records what it was asked to install; every tool starts present.
   printf '#!/bin/sh\necho "$*" >> "%s"\n' "$T/brew.log" > "$T/bin/brew"
@@ -84,4 +87,30 @@ install gh" ]
   [ "$status" -eq 1 ]
   [[ "$output" == *"NO SKILLS FOLDER"* ]] || false
   [ ! -e "$T/home/.claude/skills" ]
+}
+
+@test "links Skills/claude-setup to dev-setup/claude-setup" {
+  # red if claude-setup is not reachable from Skills, so /claude-setup would not load
+  boot
+  [ "$status" -eq 0 ]
+  [ -L "$CODE/Skills/claude-setup" ]
+  [ "$(cd "$CODE/Skills/claude-setup" && pwd -P)" = "$(cd "$CODE/dev-setup/claude-setup" && pwd -P)" ]
+}
+
+@test "refuses while Skills/claude-setup is a real folder, and names Skills/Archive" {
+  # red if the old folder is moved to claude-setup.local.bak, which would load as a second skill
+  mkdir "$CODE/Skills/claude-setup"
+  echo "# old claude-setup" > "$CODE/Skills/claude-setup/SKILL.md"
+  boot
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Skills/Archive"* ]] || false
+  [ "$(cat "$CODE/Skills/claude-setup/SKILL.md")" = "# old claude-setup" ]
+  [ ! -e "$CODE/Skills/claude-setup.local.bak" ]
+}
+
+@test "links claude-setup into CODEX_SKILLS_DIR too" {
+  # red if Codex never gets claude-setup, which is linked into Skills rather than living there
+  CODEX_SKILLS_DIR="$T/home/codex-skills" boot
+  [ "$status" -eq 0 ]
+  [ "$(cd "$T/home/codex-skills/claude-setup" && pwd -P)" = "$(cd "$CODE/dev-setup/claude-setup" && pwd -P)" ]
 }
