@@ -9,6 +9,15 @@ repo.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-18
+
+### Fixed
+
+- `claude-setup` no longer tries to turn off the claude.ai-synced plugins in step 2b. Those
+  plugins have no `enabledPlugins` key to set, so nothing changed. Step 2 instead denies the 16
+  connectors they bring that fail at every start, through `deniedMcpServers`, and the plugins'
+  skills stay.
+
 ## [1.0.0] - 2026-11-18
 
 ### Added

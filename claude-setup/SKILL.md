@@ -81,6 +81,36 @@ Rules that matter:
 - **`markdownlint-cli2` is allow-listed on the same terms as `ruff`.** It reads by default but rewrites files with `--fix`, and this configuration deliberately grants their shared prefix. It's the everyday docs loop, so the write case is accepted rather than prompted. `dev-setup/bootstrap.sh` installs it.
 - **Deliberately no leading `*`.** Bash rules do accept `*` anywhere, so `Bash(*.venv/bin/python -m pytest*)` would also catch absolute paths — but a leading wildcard in an **allow** rule matches arbitrary text before the venv path, which is a wider grant than intended. The relative prefixes are exact, so the standard is: run tests and formatters from the project root with the relative path (recorded in the CLAUDE.md `### Project environments` section, with the detail in `project-env`). An absolute venv path prompts, by design.
 - **Default subagent model: Sonnet.** Merge `"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"}` into the file, leaving any other `env` keys alone. A subagent spawned with no model then runs on Sonnet, per the model-tiering standard. A model passed at spawn, or a `model` field in the agent's definition, still wins, so reviews that name the strongest model keep it. (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` would override those too; it is deliberately not set.)
+- **Deny the claude.ai-synced plugins' unused connectors.** The `data`, `design`, `engineering` and
+  `product-management` plugins from claude.ai bring connectors to services this user does not sign
+  in to, and each fails at every start. Merge these into `deniedMcpServers`, keeping any entries
+  already there, so the plugins' skills stay and only their connectors go:
+
+  ```json
+  [
+    { "serverName": "plugin:data:definite" },
+    { "serverName": "plugin:data:hex" },
+    { "serverName": "plugin:design:atlassian" },
+    { "serverName": "plugin:design:figma" },
+    { "serverName": "plugin:design:intercom" },
+    { "serverName": "plugin:design:linear" },
+    { "serverName": "plugin:design:notion" },
+    { "serverName": "plugin:design:slack" },
+    { "serverName": "plugin:engineering:datadog" },
+    { "serverName": "plugin:product-management:amplitude" },
+    { "serverName": "plugin:product-management:amplitude-eu" },
+    { "serverName": "plugin:product-management:clickup" },
+    { "serverName": "plugin:product-management:fireflies" },
+    { "serverName": "plugin:product-management:monday" },
+    { "serverName": "plugin:product-management:pendo" },
+    { "serverName": "plugin:product-management:similarweb" }
+  ]
+  ```
+
+  It must be `deniedMcpServers` in `settings.json`. The `/mcp` toggle is saved per project in
+  `~/.claude.json`, so a connector turned off there comes back in every other folder. Match by the
+  full `plugin:<plugin>:<server>` name, as `/mcp` shows it. Standalone claude.ai connectors such as
+  `claude.ai Slack` are separate and unaffected.
 - **Validate after writing:** `python3 -m json.tool ~/.claude/settings.json`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
@@ -102,16 +132,6 @@ Every enabled plugin's skill descriptions sit in **every** session's context (sk
 | `frontend-design@claude-plugins-official` | doing UI/visual design work (zero uses so far) |
 | `github@claude-plugins-official` | wanting its GitHub commands (zero uses; the `gh` CLI is used directly instead) |
 | `code-review@claude-plugins-official` | (stays off — the built-in `/code-review` covers it) |
-| `data@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `design@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `engineering@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `product-management@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `productivity@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `cowork-plugin-management@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `canva@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-| `pdf-viewer@synced` | needing that claude.ai plugin. Its connectors fail at every start while it is on |
-
-The `@synced` plugins come from claude.ai. If one ignores its key, turn it off in `/plugin`.
 
 **Canonical stale-artifact removal list** — delete if present (use `rm` without `-f`, per the delete conventions):
 
