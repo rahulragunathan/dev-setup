@@ -1,13 +1,17 @@
 # dev-setup
 
-Private setup for this user's machines. This repo holds the first step on a new machine and the
-global standards. Each setup skill is its own repo under `Code/Skills/`.
+Private setup for this user's machines. This repo holds the first step on a new machine, the
+global standards for every coding agent, and the Claude Code setup skill. The other setup skills
+are their own repos under `Code/Skills/`.
 
 | Path | What it is |
 | --- | --- |
-| `bootstrap.sh` | Links the skills so Claude Code and Codex can load them, and installs the shared tools |
+| `bootstrap.sh` | Links the skills, `claude-setup` included, so Claude Code and Codex can load them, and installs the shared tools |
 | `install-link.sh` | Replaces a link or folder with a verified link, keeping a real folder at `<link>.local.bak` |
-| `standards.md` | The global standards, which `claude-setup` installs into `~/.claude/CLAUDE.md` |
+| `standards/core.md` | The global standards every agent follows |
+| `standards/claude.md`, `codex.md`, `gemini.md` | The rules for one tool, joined after the core |
+| `install-standards.sh` | Joins the core with one tool file and installs them as a marked block |
+| `claude-setup/` | The `/claude-setup` skill: Claude Code's settings, plugins, private-folder rules and standards |
 | `markdownlint.jsonc` | The lint config `bootstrap.sh` writes to `~/.markdownlint.jsonc` when none exists |
 
 ## New machine
@@ -15,9 +19,10 @@ global standards. Each setup skill is its own repo under `Code/Skills/`.
 1. Let Google Drive sync `Code/`. This repo sits at `Code/dev-setup`, and the skill repos at
    `Code/Skills/<name>`.
 2. Run `bash "<Code>/dev-setup/bootstrap.sh"`. Set `CODEX_SKILLS_DIR` to link the skills into
-   Codex too.
+   Codex too. If `Code/Skills/claude-setup` is a real folder, it is the retired repo: move it to
+   `Code/Skills/Archive` first, or bootstrap stops.
 3. Quit and reopen Claude Code (Cmd+Q, not Reload Window) and Codex.
-4. In Claude Code, run `/claude-setup`. In Codex, run codex-setup.
+4. In Claude Code, run `/claude-setup`.
 5. Run `/claude-backup` to install the transcript backup.
 6. Run `/project-env` in each project that needs a Python or Node environment.
 
@@ -38,14 +43,23 @@ lists that the CLI accepts. Nothing breaks; the CLI is the gate.
 
 ## Tests
 
-`bats tests/` runs every test against a fake home directory and a fake `Code` tree, with `brew`
+`bats tests/ claude-setup/tests/` runs every test against a fake home directory and a fake `Code` tree, with `brew`
 faked. They never touch the real machine.
 
 ## Decisions taken and not taken
 
-**The standards live here, not in `claude-setup`.** Claude Code and Codex both install them, so
-neither setup skill owns them. As a real Markdown file they are also covered by the lint gate,
-which a block quoted inside a skill was not.
+**The standards live here, not in a setup skill.** Every tool installs them through one
+`install-standards.sh`, so no setup skill owns them. As real Markdown files they are also covered
+by the lint gate, which a block quoted inside a skill was not.
+
+**A straight split, not September's deep cut.** The 2026-09 plan cut the standards to about 575
+words and moved the procedures into the dev-skills skills. Those skills change only later, so
+cutting now would drop rules no skill holds yet. Every rule was kept and sorted into the core or
+a tool file.
+
+**claude-setup lives here, not in its own repo.** It was the only setup skill that installs the
+standards, so it moved beside them. Its history up to v3.1.0 stays in the archived
+`claude-setup` repo.
 
 **No `development-standards` skill.** Proposed for the `## Development process` and
 `### Subagents` sections, which are the largest in the standards block. Rejected: what remains

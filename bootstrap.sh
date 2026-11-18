@@ -21,7 +21,7 @@ bash "$HERE/install-link.sh" "$SKILLS" "$HOME/.claude/skills" || exit 1
 bash "$HERE/install-link.sh" "$HERE/claude-setup" "$SKILLS/claude-setup" || exit 1
 
 # Codex keeps its own .system folder in its skills directory, so each skill gets its own link.
-# Which directory Codex reads is confirmed in codex-setup; until then the caller names it.
+# Which directory Codex reads is confirmed when its setup is added here; until then the caller names it.
 if [ -n "${CODEX_SKILLS_DIR:-}" ]; then
   for d in "$SKILLS"/*/; do
     [ -f "$d/SKILL.md" ] || continue
