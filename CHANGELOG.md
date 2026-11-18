@@ -9,6 +9,16 @@ repo.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-18
+
+### Fixed
+
+- `claude-setup` no longer tries to turn off the claude.ai-synced plugins in step 2b. Those
+  plugins have no `enabledPlugins` key to set, so nothing changed. Step 2 instead runs the new
+  `deny-plugin-connectors.sh`, which puts every connector the `data`, `design`, `engineering`,
+  `product-management` and `productivity` plugins declare into `deniedMcpServers`. The plugins'
+  skills stay. It denies every plugin's copy of a shared service, since Claude Code shows only one.
+
 ## [1.0.0] - 2026-11-18
 
 ### Added
