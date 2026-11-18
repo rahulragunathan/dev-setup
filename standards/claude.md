@@ -24,7 +24,7 @@
 
 ### Secrets
 
-- **Every repo's own `.gitignore` lists `.claude/`, explicitly.** A project's `.claude/` folder holds per-machine permission rules, and those can contain such commands. Put `.claude/` in a new repo's first `.gitignore`; in an existing repo whose `.gitignore` lacks it, add the line as part of your change. Never stage anything under `.claude/` unless I ask for that file by name.
+- **Every repo's own `.gitignore` lists `.claude/`, explicitly.** A project's `.claude/` folder holds per-machine permission rules, and an approved command saved there can contain a secret. Put `.claude/` in a new repo's first `.gitignore`; in an existing repo whose `.gitignore` lacks it, add the line as part of your change. Never stage anything under `.claude/` unless I ask for that file by name.
 
 ### Model tiering
 

@@ -116,6 +116,10 @@ The `@synced` plugins come from claude.ai. If one ignores its key, turn it off i
 
 **Canonical stale-artifact removal list** — delete if present (use `rm` without `-f`, per the delete conventions):
 
+- The retired `claude-toggle-backend` skill's state files: `~/.claude/local-backend`,
+  `llama-server.log`, `llama-server.model`, `llama-server.pid`, `llama-server.port`,
+  `llama-last-model`, `mlx-server.log`, `mlx-server.model`, `mlx-server.pid`, `mlx-server.port` and
+  `mlx-last-model`, all under `~/.claude/`. Nothing reads them since that skill was archived.
 - `~/.claude/commands/use-anthropic.md`, `~/.claude/commands/use-ollama.md` — obsolete; their `cp settings.*.json → settings.json` would clobber the allowlist/hooks, and the source files they copy no longer exist.
 
 **Background auto-updates ON** — ensure `"autoUpdates": true` in `~/.claude.json` (top level). This file holds machine state and per-project permission grants, so edit it **key-scoped** (jq/python setting just that key — never rewrite or template the whole file). A legacy `autoUpdates: false` leaves the install silently going stale; the user's standard is auto-update on.
@@ -208,6 +212,16 @@ Then delete the `~/.claude/localclaude-plugins` symlink once nothing names it.
 Config (and plugin enablement) is read at **process start**. In the VS Code extension each chat tab is a long-lived `claude` process; "Developer: Reload Window" only *resumes* it. The user must fully **quit (Cmd+Q) and reopen** for changes to take effect. (CLI: start a new `claude` invocation.)
 
 ### 6. Confirm and point to the reference
+
+First run the health check, which reads and changes nothing, and report each line it prints:
+
+```bash
+[ -d "$HOME/.claude/skills/" ] || echo "dangling: ~/.claude/skills does not lead to a folder; rerun dev-setup/bootstrap.sh"
+if [ -f "$HOME/.claude/claude-backup.dest" ]; then
+  dest="$(grep -v '^#' "$HOME/.claude/claude-backup.dest" | head -n 1)"
+  [ -d "$dest" ] || echo "stale: claude-backup.dest names $dest, which is not a folder; rerun /claude-backup"
+fi
+```
 
 Report what was added/merged and which skills now load, then point at `REFERENCE.md`. If step 2c
 found no list or an empty one, end the report by saying that no private folders are blocked on

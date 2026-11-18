@@ -15,7 +15,7 @@ repo.
 
 - **The standards split by tool.** `standards/core.md` holds the rules for every agent.
   `standards/claude.md`, `codex.md` and `gemini.md` hold the rules for one tool. Every rule of
-  the old `standards.md` is kept.
+  the old `standards.md` is kept, reworded only where noted under Changed.
 - **`install-standards.sh <core-file> <tool-file> [target]`** joins the core with one tool file
   and installs them as a marked block. It replaces a block under the old markers once, and
   refuses a file that holds both.
@@ -25,9 +25,14 @@ repo.
   in plan mode.
 - `claude-setup` step 2 sets a default subagent model of Sonnet. Step 2b turns off the unused
   `code-review` plugin and the claude.ai-synced plugins.
+- `claude-setup` step 6 runs a health check that reports a dangling `~/.claude/skills` or a
+  `claude-backup.dest` naming a missing folder. Step 2b removes the retired backend's state files.
 
 ### Changed
 
+- Five lines are reworded so the core reads true for any agent: "Claude runs them" becomes "you
+  run them", the double-quoting reason no longer names Claude's path check, and the docs rules
+  name the project instructions file as `AGENTS.md`, or `CLAUDE.md` in older repos.
 - The block markers are now `global standards (managed by dev-setup)`, and backups go to
   `.standards.bak`.
 - The standards name skills by their current names, `dev-skills:` for the plugin's skills, and
