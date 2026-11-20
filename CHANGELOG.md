@@ -9,6 +9,16 @@ repo.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-20
+
+### Changed
+
+- The standards follow dev-skills 2.1.0. `/simplify` runs at the refactor step only when the
+  change added or reshaped code, and once on the whole branch diff before review. The phase-end
+  docs check runs the `project-docs` name check on every doc and reads in full each doc that names
+  something the phase changed. Roadmap files exist only where the user asked for them, and
+  `dev-skills:project-docs` owns their templates.
+
 ## [1.0.1] - 2026-11-18
 
 ### Fixed
