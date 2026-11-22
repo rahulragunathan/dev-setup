@@ -19,6 +19,11 @@ repo.
   something the phase changed. Roadmap files exist only where the user asked for them, and
   `dev-skills:project-docs` owns their templates.
 
+### Added
+
+- `claude-setup` sets `remoteControlAtStartup: true` in `~/.claude/settings.json`, so Remote
+  Control is on from the start of every session.
+
 ## [1.0.1] - 2026-11-18
 
 ### Fixed
