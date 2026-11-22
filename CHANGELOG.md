@@ -31,7 +31,7 @@ repo.
 
 ### Fixed
 
-- `claude-setup` validates `settings.json` without printing it.
+- `claude-setup` merges and validates `settings.json` without printing it, in every step.
 - The test suites no longer inherit `CODE_ROOT`, `CODEX_SKILLS_DIR` or `CLAUDE_CONFIG_DIR` from
   the shell running them, which could send a test's links to real folders (KI-01).
 - `claude-setup` no longer reports "no private folders are blocked" when the list is missing;

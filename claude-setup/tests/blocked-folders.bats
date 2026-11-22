@@ -193,6 +193,15 @@ J
 }
 
 @test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
-  # Fails if a real path from the shell running the suite leaks into the fixtures (KI-01).
-  [ -z "${CODE_ROOT:-}" ] && [ -z "${CODEX_SKILLS_DIR:-}" ] && [ -z "${CLAUDE_CONFIG_DIR:-}" ]
+  # Fails if setup keeps a real path from the shell running the suite. The variables are
+  # seeded here, then setup runs again, so the test does not rely on a clean caller.
+  run bash -c '
+    export CODE_ROOT=/nonexistent/code CODEX_SKILLS_DIR=/nonexistent/codex CLAUDE_CONFIG_DIR=/nonexistent/claude
+    load() { :; }
+    source "$1"
+    setup >/dev/null 2>&1 || exit 3
+    left="${CODE_ROOT:-}${CODEX_SKILLS_DIR:-}${CLAUDE_CONFIG_DIR:-}"
+    teardown >/dev/null 2>&1 || true
+    [ -z "$left" ]' _ "$BATS_TEST_FILENAME"
+  [ "$status" -eq 0 ]
 }
