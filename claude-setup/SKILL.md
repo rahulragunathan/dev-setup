@@ -230,8 +230,9 @@ fi
 ```
 
 Report what was added/merged and which skills now load, then point at `REFERENCE.md`. If step 2c
-found no list or an empty one, end the report by saying that no private folders are blocked on
-this machine.
+found an empty list, end the report by saying that no private folders are blocked on this
+machine. If it found no list, say instead that the earlier deny rules are kept and their
+coverage was not checked.
 
 ## Quick reference
 

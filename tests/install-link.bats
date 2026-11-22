@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 setup() {
+  # A real path from the caller's shell must never reach a fixture (KI-01).
+  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
   T="$(mktemp -d)"
   SCRIPT="$BATS_TEST_DIRNAME/../install-link.sh"
   mkdir "$T/source" "$T/link"

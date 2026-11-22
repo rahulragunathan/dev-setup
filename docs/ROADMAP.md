@@ -34,8 +34,6 @@ Most severe first, and within a severity the most likely first. Both scales and 
 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
-| [KI-01](KNOWN_ISSUES.md#ki-01) | The test suites can act on real paths from the caller's environment | Rare | High |
-| [KI-02](KNOWN_ISSUES.md#ki-02) | A missing private-folder list is reported as "nothing blocked" | Rare | Low |
 
 ## Enhancements
 

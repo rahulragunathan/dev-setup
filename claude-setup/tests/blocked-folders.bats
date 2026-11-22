@@ -5,6 +5,8 @@
 # uses a fake HOME. Folder paths here are made up; the real list is the user's own.
 
 setup() {
+  # A real path from the caller's shell must never reach a fixture (KI-01).
+  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
   export TEST_TMP="$(mktemp -d)"
   export HOME="$TEST_TMP/home"
   unset XDG_CONFIG_HOME CLAUDE_CONFIG_DIR
@@ -188,4 +190,9 @@ J
   run_script
   [ "$status" -eq 0 ]
   [[ "$output" == *"warning: no record of the rules this script wrote"* ]] || false
+}
+
+@test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
+  # Fails if a real path from the shell running the suite leaks into the fixtures (KI-01).
+  [ -z "${CODE_ROOT:-}" ] && [ -z "${CODEX_SKILLS_DIR:-}" ] && [ -z "${CLAUDE_CONFIG_DIR:-}" ]
 }

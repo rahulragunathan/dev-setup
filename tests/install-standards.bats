@@ -6,6 +6,8 @@
 # its own block.
 
 setup() {
+  # A real path from the caller's shell must never reach a fixture (KI-01).
+  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
   export TEST_TMP="$(mktemp -d)"
   export HOME="$TEST_TMP/home"
   export TARGET="$HOME/.claude/CLAUDE.md"

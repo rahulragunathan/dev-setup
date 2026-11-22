@@ -25,13 +25,17 @@ repo.
 
 - The full set of roadmap files: `docs/KNOWN_ISSUES.md` joins ROADMAP, ENHANCEMENTS and
   OPEN_QUESTIONS, set up with `roadmap.py init`, and ROADMAP takes the `project-docs` template's
-  shape. The review of this release filed KI-01, KI-02 and ENH-12 there.
+  shape. The review of this release filed ENH-12 there.
 - `claude-setup` sets `remoteControlAtStartup: true` in `~/.claude/settings.json`, so Remote
   Control starts with each eligible session.
 
 ### Fixed
 
 - `claude-setup` validates `settings.json` without printing it.
+- The test suites no longer inherit `CODE_ROOT`, `CODEX_SKILLS_DIR` or `CLAUDE_CONFIG_DIR` from
+  the shell running them, which could send a test's links to real folders (KI-01).
+- `claude-setup` no longer reports "no private folders are blocked" when the list is missing;
+  the earlier deny rules are still in place then (KI-02).
 
 ## [1.0.1] - 2026-11-18
 
