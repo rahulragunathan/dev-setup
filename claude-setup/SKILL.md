@@ -31,7 +31,7 @@ this file) for the full rationale and troubleshooting.
 
 ### 2. Merge `~/.claude/settings.json` permissions
 
-**Read the file first if it exists** — preserve `model`, `enabledPlugins`, `effortLevel`, prior `allow`/`deny`, etc. Ensure `permissions.allow` is the **union** (deduplicated) of its current entries and the list below, likewise `permissions.deny`. If the file doesn't exist, create it with just a `permissions` block.
+**Read the file first if it exists** — preserve `model`, `enabledPlugins`, `effortLevel`, prior `allow`/`deny`, etc. Ensure `permissions.allow` is the **union** (deduplicated) of its current entries and the list below, likewise `permissions.deny`. If the file doesn't exist, create it with a `permissions` block and the settings the rules below name.
 
 `permissions.allow` must include:
 
@@ -81,9 +81,9 @@ Rules that matter:
 - **`markdownlint-cli2` is allow-listed on the same terms as `ruff`.** It reads by default but rewrites files with `--fix`, and this configuration deliberately grants their shared prefix. It's the everyday docs loop, so the write case is accepted rather than prompted. `dev-setup/bootstrap.sh` installs it.
 - **Deliberately no leading `*`.** Bash rules do accept `*` anywhere, so `Bash(*.venv/bin/python -m pytest*)` would also catch absolute paths — but a leading wildcard in an **allow** rule matches arbitrary text before the venv path, which is a wider grant than intended. The relative prefixes are exact, so the standard is: run tests and formatters from the project root with the relative path (recorded in the CLAUDE.md `### Project environments` section, with the detail in `project-env`). An absolute venv path prompts, by design.
 - **Default subagent model: Sonnet.** Merge `"env": {"CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"}` into the file, leaving any other `env` keys alone. A subagent spawned with no model then runs on Sonnet, per the model-tiering standard. A model passed at spawn, or a `model` field in the agent's definition, still wins, so reviews that name the strongest model keep it. (`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` would override those too; it is deliberately not set.)
-- **Remote Control at startup.** Merge `"remoteControlAtStartup": true` into the file, so every
-  session can be picked up from another device without starting Remote Control by hand. Leave
-  the key alone if the user has set it to `false`.
+- **Remote Control at startup.** Set the top-level key `"remoteControlAtStartup": true`, the
+  user's standing preference, whether the key is missing or `false`, so Remote Control starts
+  with each eligible session instead of by hand. A project's own settings can still turn it off.
 - **Deny the claude.ai-synced plugins' unused connectors.** The `data`, `design`, `engineering`,
   `product-management` and `productivity` plugins from claude.ai bring connectors to services this
   user does not sign in to, and each fails at every start. Keep the plugins' skills and deny only
@@ -98,7 +98,7 @@ Rules that matter:
   there. Several plugins declare the same service and Claude Code shows only one copy, so it denies
   every plugin's copy. The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`.
   Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected.
-- **Validate after writing:** `python3 -m json.tool ~/.claude/settings.json`. Malformed JSON silently disables **all** settings in the file.
+- **Validate after writing**, without printing the file, which can hold values from `env`: `python3 -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
 

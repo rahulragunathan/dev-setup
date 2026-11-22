@@ -9,20 +9,26 @@ repo.
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-11-20
+## [1.1.0] - 2026-11-20 — project-docs and September's rules
 
 ### Changed
 
 - The standards follow dev-skills 2.1.0. `/simplify` runs at the refactor step only when the
   change added or reshaped code, and once on the whole branch diff before review. The phase-end
-  docs check runs the `project-docs` name check on every doc and reads in full each doc that names
-  something the phase changed. Roadmap files exist only where the user asked for them, and
+  docs check runs the `project-docs` name check from the repository root and reads in full each
+  doc that names something the phase changed. Completed roadmap items go into the release being
+  prepared. Each phase commit records a `Red:` line per test it adds or changes. `.pypirc` and
+  `id_ecdsa*` join the files never read. Roadmap files exist only where the user asked for them, and
   `dev-skills:project-docs` owns their templates.
 
 ### Added
 
 - `claude-setup` sets `remoteControlAtStartup: true` in `~/.claude/settings.json`, so Remote
-  Control is on from the start of every session.
+  Control starts with each eligible session.
+
+### Fixed
+
+- `claude-setup` validates `settings.json` without printing it.
 
 ## [1.0.1] - 2026-11-18
 
