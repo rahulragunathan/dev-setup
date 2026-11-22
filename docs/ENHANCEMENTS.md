@@ -4,6 +4,36 @@ Moved from localclaude at `7d7272d` when this skill got its own repo. IDs are un
 
 ---
 
+<a id="enh-12"></a>
+
+## ENH-12 — the deep cut: each rule stated once, as policy
+
+**Priority:** High · **Effort:** ~1 day
+**Where:** [core.md](../standards/core.md) — `One fact, one place, and docs split by tense`, [claude.md](../standards/claude.md) — `Three uses, and only three`
+
+### What it is
+
+The standards restate rules the dev-skills skills own (branch publication, sign-off, the PR
+gate, release numbering, the roadmap lifecycle, `/simplify`), state some twice within the
+installed file (the trailer model, the doc sweep, secrets on a command line), and explain git
+and shell behaviour instead of stating policy. The README keeps "Decisions taken and not taken",
+one of them stale. `claude.md` lists "code review" as strong-model subagent work while its own
+subagent rule forbids verification by subagent, says origin is reached only "at my approved
+checkpoints" though phase tasks push as they go, and the gate rationale still mentions stash.
+
+### Why it matters
+
+A rule in two places drifts, and the reviewers of PR #5 found the drift in both directions.
+
+### Notes for the work
+
+The programme's next step. Keep each rule in one owner, state it as policy, move the decisions
+to a project instructions file, and leave the standards the user's standing authorizations.
+
+**Source:** gpt-6.2-astra:high, gemini-4-argon-high — external review of dev-setup PR #5, pass 1, 2026-11-22.
+
+---
+
 <a id="enh-11"></a>
 
 ## ENH-11 — reconcile an existing global markdownlint config instead of skipping it
