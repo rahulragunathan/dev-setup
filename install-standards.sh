@@ -41,8 +41,8 @@ CORE="${1:?$USAGE}"
 TOOL="${2:?$USAGE}"
 TARGET="${3:-$HOME/.claude/CLAUDE.md}"
 
-CANON="" TMP="" BACKUP_TMP=""
-cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
+CANON="" TMP="" BACKUP_TMP="" SNAP=""
+cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP" "$SNAP"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
 trap cleanup EXIT
 
 count() { grep -cE "$1" "$2" || true; }
@@ -72,13 +72,18 @@ mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit
 [ -L "$TARGET" ] && { echo "TARGET IS A SYMLINK — refusing to write through it"; exit 1; }
 
 if [ ! -e "$TARGET" ]; then
-  cat "$CANON" > "$TARGET" || { echo "WRITE FAILED"; exit 1; }
+  # noclobber: a file that appears after the check is never written over.
+  ( set -C; cat "$CANON" > "$TARGET" ) || { echo "WRITE FAILED — or $TARGET appeared meanwhile"; exit 1; }
   RESULT="created"
 else
   [ -f "$TARGET" ] || { echo "TARGET IS NOT A REGULAR FILE"; exit 1; }
+  # Every read below is of this one snapshot, and the target must still match it at the end:
+  # an edit made meanwhile is refused, never backed up and replaced.
+  SNAP="$(mktemp "${TMPDIR:-/tmp}/target.XXXXXX")" && cat "$TARGET" > "$SNAP" \
+    || { echo "CANNOT READ $TARGET — target unchanged"; exit 1; }
 
-  n_new=$(( $(count "$NEW_OPEN_RE" "$TARGET") + $(count "$NEW_CLOSE_RE" "$TARGET") ))
-  n_old=$(( $(count "$OLD_OPEN_RE" "$TARGET") + $(count "$OLD_CLOSE_RE" "$TARGET") ))
+  n_new=$(( $(count "$NEW_OPEN_RE" "$SNAP") + $(count "$NEW_CLOSE_RE" "$SNAP") ))
+  n_old=$(( $(count "$OLD_OPEN_RE" "$SNAP") + $(count "$OLD_CLOSE_RE" "$SNAP") ))
   if [ "$n_new" -gt 0 ] && [ "$n_old" -gt 0 ]; then
     echo "OLD AND NEW MARKERS in $TARGET — cannot tell which block is current."
     echo "Delete the stale one by hand; refusing to edit."
@@ -87,8 +92,8 @@ else
   if [ "$n_old" -gt 0 ]; then OPEN_RE="$OLD_OPEN_RE"; CLOSE_RE="$OLD_CLOSE_RE"
   else OPEN_RE="$NEW_OPEN_RE"; CLOSE_RE="$NEW_CLOSE_RE"; fi
 
-  n_open="$(count "$OPEN_RE" "$TARGET")"
-  n_close="$(count "$CLOSE_RE" "$TARGET")"
+  n_open="$(count "$OPEN_RE" "$SNAP")"
+  n_close="$(count "$CLOSE_RE" "$SNAP")"
   if [ "$n_open" != "$n_close" ]; then
     echo "MARKER MISMATCH in $TARGET — $n_open opening, $n_close closing."
     echo "Repair the block by hand; refusing to edit."
@@ -107,26 +112,29 @@ else
   if [ "$n_open" = "0" ]; then
     # Unmarked bytes carry no ownership information, whatever their headings.
     [ "$ADOPT" = 1 ] || { echo "UNMARKED FILE — review and reconcile it, then use --adopt; target unchanged" >&2; exit 1; }
-    python3 - "$TARGET" <<'PYCODE' || { echo "UNREADABLE TARGET — target unchanged" >&2; exit 1; }
+    python3 - "$SNAP" <<'PYCODE' || { echo "UNREADABLE TARGET — target unchanged" >&2; exit 1; }
 import pathlib, sys
 pathlib.Path(sys.argv[1]).read_text()
 PYCODE
-    { cat "$TARGET" && printf '\n' && cat "$CANON"; } > "$TMP" || { echo "ASSEMBLE FAILED"; exit 1; }
+    { cat "$SNAP" && printf '\n' && cat "$CANON"; } > "$TMP" || { echo "ASSEMBLE FAILED"; exit 1; }
     RESULT="adopted"
   else
     # head/tail/cat, not awk -v: the block is multi-line, and awk -v truncates it.
-    open_line="$(grep -nE "$OPEN_RE" "$TARGET" | cut -d: -f1)"
-    close_line="$(awk -v s="$open_line" -v c="$CLOSE_RE" 'NR >= s && $0 ~ c { print NR; exit }' "$TARGET")"
+    open_line="$(grep -nE "$OPEN_RE" "$SNAP" | cut -d: -f1)"
+    close_line="$(awk -v s="$open_line" -v c="$CLOSE_RE" 'NR >= s && $0 ~ c { print NR; exit }' "$SNAP")"
     [ -n "$close_line" ] || { echo "NO CLOSING MARKER AFTER THE OPENING MARKER — refusing"; exit 1; }
     # Every read must succeed; a successful tail cannot excuse a failed prefix. Stdout is the
     # candidate file here, so the message goes to stderr.
-    { if [ "$open_line" -gt 1 ]; then head -n "$((open_line - 1))" "$TARGET" || { echo "ASSEMBLE FAILED — cannot read the lines above the block" >&2; exit 1; }; fi
-      cat "$CANON" && tail -n +"$((close_line + 1))" "$TARGET"; } > "$TMP" \
+    { if [ "$open_line" -gt 1 ]; then head -n "$((open_line - 1))" "$SNAP" || { echo "ASSEMBLE FAILED — cannot read the lines above the block" >&2; exit 1; }; fi
+      cat "$CANON" && tail -n +"$((close_line + 1))" "$SNAP"; } > "$TMP" \
       || { echo "ASSEMBLE FAILED"; exit 1; }
     # Count the change over the block's lines only, so a marker rename counts as none.
+    # awk, not a sed range: an empty block's range would run onto its closing marker. Each
+    # side is produced and checked first, so a failed read is not counted as a change.
+    awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$SNAP" > /dev/null \
+      && sed '1d;$d' "$CANON" > /dev/null || { echo "CANNOT READ THE BLOCKS — target unchanged"; exit 1; }
     rc=0
-    # awk, not a sed range: an empty block's range would run onto its closing marker.
-    delta="$(diff <(awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$TARGET") <(sed '1d;$d' "$CANON"))" || rc=$?
+    delta="$(diff <(awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$SNAP") <(sed '1d;$d' "$CANON"))" || rc=$?
     [ "$rc" -le 1 ] || { echo "CANNOT COMPARE THE BLOCKS — target unchanged"; exit 1; }
     added="$(printf '%s\n' "$delta" | grep -c '^>' || true)"; removed="$(printf '%s\n' "$delta" | grep -c '^<' || true)"
     RESULT="updated (+$added -$removed lines)"
@@ -138,10 +146,17 @@ PYCODE
     || { echo "CANDIDATE REJECTED — block differs from the standards; $TARGET untouched"; exit 1; }
 
   # Nothing to change: write nothing, not even the backup.
-  rc=0; cmp -s "$TMP" "$TARGET" || rc=$?
+  rc=0; cmp -s "$TMP" "$SNAP" || rc=$?
   case "$rc" in
     0) echo "already current"; exit 0 ;;
     1) ;;
+    *) echo "CANNOT COMPARE WITH $TARGET — target unchanged"; exit 1 ;;
+  esac
+
+  rc=0; cmp -s "$SNAP" "$TARGET" || rc=$?
+  case "$rc" in
+    0) ;;
+    1) echo "$TARGET CHANGED WHILE INSTALLING — refusing; target unchanged"; exit 1 ;;
     *) echo "CANNOT COMPARE WITH $TARGET — target unchanged"; exit 1 ;;
   esac
 

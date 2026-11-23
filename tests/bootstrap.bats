@@ -66,7 +66,17 @@ install gh" ]
   [ "$(cat "$T/brew.log")" = "install osv-scanner" ] || false
   printf '#!/bin/sh\n' > "$T/bin/osv-scanner"; chmod +x "$T/bin/osv-scanner"; : > "$T/brew.log"
   boot
+  [ "$status" -eq 0 ] || false
   [ ! -s "$T/brew.log" ]
+}
+
+@test "an osv-scanner older than v2 is named, with the upgrade command" {
+  # Fails if a v1 scanner, which lacks `scan source`, passes setup silently (pass 1, Codex 27).
+  printf '#!/bin/sh\n[ "$1" = scan ] && { echo "unknown command" >&2; exit 1; }\nexit 0\n' > "$T/bin/osv-scanner"
+  chmod +x "$T/bin/osv-scanner"
+  boot
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"brew upgrade osv-scanner"* ]]
 }
 
 @test "a failed install stops the run with a non-zero status" {

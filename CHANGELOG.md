@@ -17,10 +17,13 @@ repo.
   counting the block's lines and not its markers, or `already current`. When the block is
   already current it writes nothing, not even the backup. `claude-setup` step 3 reports the word.
 - **`bootstrap.sh` installs `osv-scanner`**, which dev-skills 2.2.0's phase-end dependency scan
-  uses.
+  uses, and names one older than v2 with the upgrade command.
 
 ### Fixed
 
+- **`install-standards.sh` never replaces an edit made while it runs.** It reads the target once,
+  works from that snapshot, and refuses if the file changed before the replacement; a new file is
+  created with noclobber.
 - Two ROADMAP titles now match their entries, which dev-skills 2.2.0's `roadmap.py check`
   compares.
 

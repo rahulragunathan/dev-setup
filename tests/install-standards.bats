@@ -390,3 +390,16 @@ installed() {
   [ "$status" -eq 0 ] || false
   [[ "$output" == "updated (+"*" -0 lines)" ]]
 }
+
+@test "a target edited while the install runs is refused, and the edit kept" {
+  # Fails if a user edit made after the read is backed up and then replaced (pass 1, Codex 17).
+  installed
+  printf 'changed\n' >> "$CORE"
+  mkdir -p "$TEST_TMP/bin"
+  printf '#!/bin/sh\nprintf "EDITED-MEANWHILE\\n" >> "%s"\nexec /usr/bin/diff "$@"\n' "$TARGET" > "$TEST_TMP/bin/diff"
+  chmod +x "$TEST_TMP/bin/diff"
+  PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"CHANGED WHILE"* ]] || false
+  grep -q 'EDITED-MEANWHILE' "$TARGET"
+}
