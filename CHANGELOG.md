@@ -25,7 +25,7 @@ repo.
 
 - The full set of roadmap files: `docs/KNOWN_ISSUES.md` joins ROADMAP, ENHANCEMENTS and
   OPEN_QUESTIONS, set up with `roadmap.py init`, and ROADMAP takes the `project-docs` template's
-  shape. The review of this release filed ENH-12 there.
+  shape. The review of this release filed KI-03, ENH-12 and ENH-13 there.
 - `claude-setup` sets `remoteControlAtStartup: true` in `~/.claude/settings.json`, so Remote
   Control starts with each eligible session.
 

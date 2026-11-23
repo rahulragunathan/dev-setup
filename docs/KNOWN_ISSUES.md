@@ -40,3 +40,31 @@ that is `Almost always` for everyone who follows the step, however unusual it lo
 **Rate both, because one number cannot carry both.** `Rare · Critical` and `Almost always · Low`
 are opposite kinds of work — the first is a landmine, the second is friction — and a single
 rating hides which you are looking at. Both still get fixed.
+
+---
+
+<a id="ki-03"></a>
+
+## KI-03 — the private-folder helper still reports "no folders are blocked" when it cannot know
+
+**Severity:** Medium
+**Likelihood:** Likely
+**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `not set up: no list at`
+
+### What happens
+
+For a missing list, `blocked-folders.sh` exits before reading settings and says no folders
+are blocked, and step 2c repeats it, while step 6 now says earlier rules are kept; on a fresh
+machine there are none. For an empty list it says the same, though the user's own deny rules
+survive the reconcile.
+
+### Example scenario
+
+One setup run tells the user both "no folders are blocked" and "earlier rules are kept".
+
+### Notes for a fix
+
+Have the helper say which case it saw: no list and settings untouched; an empty list and its
+own rules removed. Report that wording in steps 2c and 6, and test the message, not its prefix.
+
+**Source:** gpt-6.2-astra:high, gemini-4-argon-high — external review of dev-setup PR #5, passes 3 and 4, 2026-11-22.

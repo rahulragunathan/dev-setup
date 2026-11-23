@@ -34,6 +34,7 @@ Most severe first, and within a severity the most likely first. Both scales and 
 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
+| [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
 
 ## Enhancements
 
@@ -43,6 +44,7 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 | ---- | ------------- | ---------- | -------- |
 | [ENH-12](ENHANCEMENTS.md#enh-12) | The deep cut: each rule stated once, as policy | High | ~1 day |
 | [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config | Low | ~1 hour |
+| [ENH-13](ENHANCEMENTS.md#enh-13) | Make ROADMAP's pointers and status match this repository | Low | ~1 hour |
 
 ## Open Questions
 
