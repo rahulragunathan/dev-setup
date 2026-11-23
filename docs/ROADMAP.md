@@ -35,7 +35,9 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
+| [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | Medium |
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
+| [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |
 
 ## Enhancements
 
