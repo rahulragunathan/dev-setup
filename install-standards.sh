@@ -41,8 +41,8 @@ CORE="${1:?$USAGE}"
 TOOL="${2:?$USAGE}"
 TARGET="${3:-$HOME/.claude/CLAUDE.md}"
 
-CANON="" TMP="" BACKUP_TMP="" SNAP=""
-cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP" "$SNAP"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
+CANON="" TMP="" BACKUP_TMP="" SNAP="" STAGE="" OLD_BODY="" NEW_BODY=""
+cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP" "$SNAP" "$STAGE" "$OLD_BODY" "$NEW_BODY"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
 trap cleanup EXIT
 
 count() { grep -cE "$1" "$2" || true; }
@@ -72,8 +72,10 @@ mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit
 [ -L "$TARGET" ] && { echo "TARGET IS A SYMLINK — refusing to write through it"; exit 1; }
 
 if [ ! -e "$TARGET" ]; then
-  # noclobber: a file that appears after the check is never written over.
-  ( set -C; cat "$CANON" > "$TARGET" ) || { echo "WRITE FAILED — or $TARGET appeared meanwhile"; exit 1; }
+  # Staged beside the target and published with ln, which refuses an existing name: a
+  # failed write leaves nothing, and a file that appeared meanwhile is never written over.
+  STAGE="$(mktemp "${TARGET}.new.XXXXXX")" && chmod 644 "$STAGE" && cat "$CANON" > "$STAGE" \
+    && ln "$STAGE" "$TARGET" || { echo "WRITE FAILED — or $TARGET appeared meanwhile; target unchanged"; exit 1; }
   RESULT="created"
 else
   [ -f "$TARGET" ] || { echo "TARGET IS NOT A REGULAR FILE"; exit 1; }
@@ -131,10 +133,11 @@ PYCODE
     # Count the change over the block's lines only, so a marker rename counts as none.
     # awk, not a sed range: an empty block's range would run onto its closing marker. Each
     # side is produced and checked first, so a failed read is not counted as a change.
-    awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$SNAP" > /dev/null \
-      && sed '1d;$d' "$CANON" > /dev/null || { echo "CANNOT READ THE BLOCKS — target unchanged"; exit 1; }
+    OLD_BODY="$(mktemp "${TMPDIR:-/tmp}/old-block.XXXXXX")" && NEW_BODY="$(mktemp "${TMPDIR:-/tmp}/new-block.XXXXXX")" \
+      && awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$SNAP" > "$OLD_BODY" \
+      && sed '1d;$d' "$CANON" > "$NEW_BODY" || { echo "CANNOT READ THE BLOCKS — target unchanged"; exit 1; }
     rc=0
-    delta="$(diff <(awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$SNAP") <(sed '1d;$d' "$CANON"))" || rc=$?
+    delta="$(diff "$OLD_BODY" "$NEW_BODY")" || rc=$?
     [ "$rc" -le 1 ] || { echo "CANNOT COMPARE THE BLOCKS — target unchanged"; exit 1; }
     added="$(printf '%s\n' "$delta" | grep -c '^>' || true)"; removed="$(printf '%s\n' "$delta" | grep -c '^<' || true)"
     RESULT="updated (+$added -$removed lines)"
@@ -145,6 +148,14 @@ PYCODE
   diff -q <(awk -v o="$NEW_OPEN_RE" -v c="$NEW_CLOSE_RE" '$0 ~ o{p=1} p{print} $0 ~ c&&p{exit}' "$TMP") "$CANON" >/dev/null \
     || { echo "CANDIDATE REJECTED — block differs from the standards; $TARGET untouched"; exit 1; }
 
+  # The live target must still be the snapshot, on every path, "already current" included.
+  rc=0; cmp -s "$SNAP" "$TARGET" || rc=$?
+  case "$rc" in
+    0) ;;
+    1) echo "$TARGET CHANGED WHILE INSTALLING — refusing; target unchanged"; exit 1 ;;
+    *) echo "CANNOT COMPARE WITH $TARGET — target unchanged"; exit 1 ;;
+  esac
+
   # Nothing to change: write nothing, not even the backup.
   rc=0; cmp -s "$TMP" "$SNAP" || rc=$?
   case "$rc" in
@@ -153,21 +164,18 @@ PYCODE
     *) echo "CANNOT COMPARE WITH $TARGET — target unchanged"; exit 1 ;;
   esac
 
-  rc=0; cmp -s "$SNAP" "$TARGET" || rc=$?
-  case "$rc" in
-    0) ;;
-    1) echo "$TARGET CHANGED WHILE INSTALLING — refusing; target unchanged"; exit 1 ;;
-    *) echo "CANNOT COMPARE WITH $TARGET — target unchanged"; exit 1 ;;
-  esac
-
   BACKUP="$TARGET.standards.bak"
   [ ! -L "$BACKUP" ] && { [ ! -e "$BACKUP" ] || [ -f "$BACKUP" ]; } \
     || { echo "BACKUP IS NOT A REGULAR FILE — refusing"; exit 1; }
   # Replace the backup inode instead of writing through a possible hard link.
   BACKUP_TMP="$(mktemp "${TARGET}.backup.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
-  cp -p "$TARGET" "$BACKUP_TMP" && mv "$BACKUP_TMP" "$BACKUP" || { echo "BACKUP FAILED"; exit 1; }
-
-  mv "$TMP" "$TARGET" || { echo "REPLACE FAILED"; exit 1; }
+  cp -p "$TARGET" "$BACKUP_TMP" || { echo "BACKUP FAILED"; exit 1; }
+  chmod "$(stat -f %Lp "$TARGET" 2>/dev/null || stat -c %a "$TARGET")" "$TMP" || { echo "CANNOT COPY THE TARGET'S MODE"; exit 1; }
+  # Last check before the rename: the backup must be the snapshot, so nothing changed meanwhile.
+  # Only an edit in the instant between this check and the rename can still be lost.
+  cmp -s "$SNAP" "$BACKUP_TMP" && cmp -s "$SNAP" "$TARGET" \
+    || { echo "$TARGET CHANGED WHILE INSTALLING — refusing; target unchanged"; exit 1; }
+  mv "$BACKUP_TMP" "$BACKUP" && mv "$TMP" "$TARGET" || { echo "REPLACE FAILED"; exit 1; }
 fi
 
 # Final check on whichever path ran, including create; the result is reported only after it.

@@ -67,7 +67,17 @@ install gh" ]
   printf '#!/bin/sh\n' > "$T/bin/osv-scanner"; chmod +x "$T/bin/osv-scanner"; : > "$T/brew.log"
   boot
   [ "$status" -eq 0 ] || false
-  [ ! -s "$T/brew.log" ]
+  [ ! -s "$T/brew.log" ] || false
+  [[ "$output" != *"older than v2"* ]]
+}
+
+@test "an osv-scanner missing after install is not called old" {
+  # Fails if a scanner not on PATH is reported as older than v2 (pass 2, Gemini c4 10).
+  rm "$T/bin/osv-scanner"
+  boot
+  [ "$status" -eq 0 ] || false
+  [[ "$output" != *"older than v2"* ]] || false
+  [[ "$output" == *"osv-scanner is not on PATH"* ]]
 }
 
 @test "an osv-scanner older than v2 is named, with the upgrade command" {

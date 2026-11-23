@@ -403,3 +403,38 @@ installed() {
   [[ "$output" == *"CHANGED WHILE"* ]] || false
   grep -q 'EDITED-MEANWHILE' "$TARGET"
 }
+
+# --- external review pass 2 fixes ----------------------------------------------
+
+@test "already current means the live target matches, not only the snapshot" {
+  # Fails if an edit made after the snapshot is reported as already current (pass 2, Codex 3).
+  installed
+  mkdir -p "$TEST_TMP/bin"
+  printf '#!/bin/sh\nprintf "EDITED-MEANWHILE\\n" >> "%s"\nexec /usr/bin/diff "$@"\n' "$TARGET" > "$TEST_TMP/bin/diff"
+  chmod +x "$TEST_TMP/bin/diff"
+  PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"CHANGED WHILE"* ]]
+}
+
+@test "an update keeps the target's file mode" {
+  # Fails if the candidate's 0600 replaces a 0644 target (Gemini c4 4).
+  installed
+  chmod 644 "$TARGET"
+  printf 'changed\n' >> "$CORE"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o644 ]
+}
+
+@test "a new target is never left half written" {
+  # Fails if the create path writes in place, so a failed write leaves a partial file (Codex 15).
+  mkdir -p "$TEST_TMP/bin"
+  # The publish step fails: nothing may be left at the target, and no staging file beside it.
+  printf '#!/bin/sh\nexit 1\n' > "$TEST_TMP/bin/ln"
+  chmod +x "$TEST_TMP/bin/ln"
+  PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 1 ] || false
+  [ ! -e "$TARGET" ] || false
+  [ -z "$(ls -A "$(dirname "$TARGET")")" ]
+}

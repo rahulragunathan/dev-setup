@@ -37,8 +37,11 @@ for pair in markdownlint-cli2:markdownlint-cli2 bats:bats-core gh:gh osv-scanner
 done
 
 # dev-skills' dependency scan needs osv-scanner v2, which added `scan source`.
-osv-scanner scan source --help >/dev/null 2>&1 \
-  || echo "osv-scanner is older than v2 — run: brew upgrade osv-scanner"
+if ! command -v osv-scanner >/dev/null 2>&1; then
+  echo "osv-scanner is not on PATH after install — check brew's output" >&2
+elif ! osv-scanner scan source --help >/dev/null 2>&1; then
+  echo "osv-scanner is older than v2 — run: brew upgrade osv-scanner" >&2
+fi
 
 [ -e "$HOME/.markdownlint.jsonc" ] || cp "$HERE/markdownlint.jsonc" "$HOME/.markdownlint.jsonc" || exit 1
 echo "bootstrap done — restart Claude Code and Codex, then run /claude-setup"
