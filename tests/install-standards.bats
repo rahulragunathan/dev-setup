@@ -310,12 +310,12 @@ installed() {
   # Fails if a rerun with nothing to change replaces the file or writes a backup.
   installed
   rm -f "$TARGET.standards.bak"
-  local inode; inode="$(stat -f %i "$TARGET")"
+  local inode; inode="$(ls -i "$TARGET" | cut -d" " -f1)"
   cp "$TARGET" "$TEST_TMP/before"
   run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
   [ "$status" -eq 0 ] || false
   [ "$output" = "already current" ] || false
-  [ "$(stat -f %i "$TARGET")" = "$inode" ] || false
+  [ "$(ls -i "$TARGET" | cut -d" " -f1)" = "$inode" ] || false
   cmp "$TARGET" "$TEST_TMP/before" || false
   [ ! -e "$TARGET.standards.bak" ]
 }
@@ -369,13 +369,24 @@ installed() {
   [ "$output" = "created" ]
 }
 
-@test "a comparison that cannot read the target refuses before any backup" {
-  # Fails if an unreadable target is taken for a changed one and backed up and replaced.
+@test "a comparison that fails refuses before any backup" {
+  # Fails if a failed compare (cmp exit 2) is taken for a change, and the target backed up and replaced.
   installed
   rm -f "$TARGET.standards.bak"
-  chmod 000 "$TARGET"
-  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
-  chmod 644 "$TARGET"
+  printf 'changed\n' >> "$CORE"
+  mkdir -p "$TEST_TMP/bin" && printf '#!/bin/sh\nexit 2\n' > "$TEST_TMP/bin/cmp" && chmod +x "$TEST_TMP/bin/cmp"
+  cp "$TARGET" "$TEST_TMP/before"
+  PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
   [ "$status" -eq 1 ] || false
-  [ ! -e "$TARGET.standards.bak" ]
+  [[ "$output" == *"CANNOT COMPARE"* ]] || false
+  [ ! -e "$TARGET.standards.bak" ] || false
+  cmp "$TARGET" "$TEST_TMP/before"
+}
+
+@test "an empty managed block counts no marker as a removed line" {
+  # Fails if the block range runs past an empty block and counts its closing marker.
+  { echo "USER-CONTENT"; printf '%s\n%s\n' "$OPEN" "$CLOSE"; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == "updated (+"*" -0 lines)" ]]
 }

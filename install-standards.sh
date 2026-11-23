@@ -125,7 +125,8 @@ PYCODE
       || { echo "ASSEMBLE FAILED"; exit 1; }
     # Count the change over the block's lines only, so a marker rename counts as none.
     rc=0
-    delta="$(diff <(sed -n "$((open_line + 1)),$((close_line - 1))p" "$TARGET") <(sed '1d;$d' "$CANON"))" || rc=$?
+    # awk, not a sed range: an empty block's range would run onto its closing marker.
+    delta="$(diff <(awk -v o="$open_line" -v c="$close_line" 'NR > o && NR < c' "$TARGET") <(sed '1d;$d' "$CANON"))" || rc=$?
     [ "$rc" -le 1 ] || { echo "CANNOT COMPARE THE BLOCKS — target unchanged"; exit 1; }
     added="$(printf '%s\n' "$delta" | grep -c '^>' || true)"; removed="$(printf '%s\n' "$delta" | grep -c '^<' || true)"
     RESULT="updated (+$added -$removed lines)"

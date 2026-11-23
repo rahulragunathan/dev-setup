@@ -73,7 +73,7 @@ it is not used here.
 ## What this skill does not own
 
 - **Skill links and shared tools** — `dev-setup/bootstrap.sh`: the `~/.claude/skills` link, the
-  Codex skill links, markdownlint and its `~/.markdownlint.jsonc`, `bats`, `gh`.
+  Codex skill links, markdownlint and its `~/.markdownlint.jsonc`, `bats`, `gh`, `osv-scanner`.
 - **The global standards text** — `dev-setup/standards/`, with `install-standards.sh` beside it.
   This skill only runs the installer.
 - **The Drive backup** — `claude-backup`. The Stop hook, `claude-backup.sh`, the destination file

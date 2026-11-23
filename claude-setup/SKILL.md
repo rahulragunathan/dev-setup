@@ -11,7 +11,7 @@ Bootstrap a machine's Claude Code config with the user's preferred conventions:
 - The user's **complete global standards** in `~/.claude/CLAUDE.md` (shell/path rules that stop spurious permission prompts on cloud-synced "My Drive" paths, git conventions, and the TDD + phase-workflow development process), carried in a **managed block** so a re-run reconciles a stale file up to the current standard.
 - **The `dev-skills` plugin**, registered through a local marketplace pointing at its checkout under `Code/Plugins`.
 
-This skill lives in `dev-setup/claude-setup/`. `dev-setup/bootstrap.sh` runs first: it links `~/.claude/skills` to `Code/Skills`, links `Skills/claude-setup` to this folder, and installs markdownlint, `bats` and `gh`. The transcript backup is `claude-backup`'s, and runs separately.
+This skill lives in `dev-setup/claude-setup/`. `dev-setup/bootstrap.sh` runs first: it links `~/.claude/skills` to `Code/Skills`, links `Skills/claude-setup` to this folder, and installs markdownlint, `bats`, `gh` and `osv-scanner`. The transcript backup is `claude-backup`'s, and runs separately.
 
 Its write footprint is `~/.claude/`, the top-level `~/.claude.json`, and the `~/.claude/dev-skills` symlink. It does **not** touch `~/.zshrc` or any editor configuration. Idempotent — safe to re-run,
 and it **merges** into existing config rather than clobbering it. See `REFERENCE.md` (next to
