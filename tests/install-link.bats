@@ -62,14 +62,12 @@ teardown() { rm -rf "$T"; }
 
 @test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
   # Fails if setup keeps a real path from the shell running the suite. The variables are
-  # seeded here, then setup runs again, so the test does not rely on a clean caller.
-  run bash -c '
+  # seeded, then this suite's own setup runs again in a subshell, with its own teardown.
+  run bash -c "$(declare -f setup teardown)"'
     export CODE_ROOT=/nonexistent/code CODEX_SKILLS_DIR=/nonexistent/codex CLAUDE_CONFIG_DIR=/nonexistent/claude
-    load() { :; }
-    source "$1"
     setup >/dev/null 2>&1 || exit 3
     left="${CODE_ROOT:-}${CODEX_SKILLS_DIR:-}${CLAUDE_CONFIG_DIR:-}"
-    teardown >/dev/null 2>&1 || true
-    [ -z "$left" ]' _ "$BATS_TEST_FILENAME"
+    teardown || exit 4
+    [ -z "$left" ]'
   [ "$status" -eq 0 ]
 }
