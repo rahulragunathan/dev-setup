@@ -9,6 +9,34 @@ repo.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-20 — project-docs and September's rules
+
+### Changed
+
+- The standards follow dev-skills 2.1.0. `/simplify` runs at the refactor step only when the
+  change added or reshaped code, and once on the whole branch diff before review. The phase-end
+  docs check runs the `project-docs` name check from the repository root and reads in full each
+  doc that names something the phase changed. Completed roadmap items go into the release being
+  prepared. Each phase commit records a `Red:` line per test it adds or changes. `.pypirc` and
+  `id_ecdsa*` join the files never read. Roadmap files exist only where the user asked for them, and
+  `dev-skills:project-docs` owns their templates.
+
+### Added
+
+- The full set of roadmap files: `docs/KNOWN_ISSUES.md` joins ROADMAP, ENHANCEMENTS and
+  OPEN_QUESTIONS, set up with `roadmap.py init`, and ROADMAP takes the `project-docs` template's
+  shape. The review of this release filed KI-03, KI-04, ENH-12 and ENH-14 there.
+- `claude-setup` sets `remoteControlAtStartup: true` in `~/.claude/settings.json`, so Remote
+  Control starts with each eligible session.
+
+### Fixed
+
+- `claude-setup` merges and validates `settings.json` without printing it, in every step.
+- The test suites no longer inherit `CODE_ROOT`, `CODEX_SKILLS_DIR` or `CLAUDE_CONFIG_DIR` from
+  the shell running them, which could send a test's links to real folders (KI-01).
+- `claude-setup` no longer reports "no private folders are blocked" when the list is missing;
+  the earlier deny rules are still in place then (KI-02).
+
 ## [1.0.1] - 2026-11-18
 
 ### Fixed

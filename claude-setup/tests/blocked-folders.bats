@@ -5,6 +5,8 @@
 # uses a fake HOME. Folder paths here are made up; the real list is the user's own.
 
 setup() {
+  # A real path from the caller's shell must never reach a fixture (KI-01).
+  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
   export TEST_TMP="$(mktemp -d)"
   export HOME="$TEST_TMP/home"
   unset XDG_CONFIG_HOME CLAUDE_CONFIG_DIR
@@ -188,4 +190,16 @@ J
   run_script
   [ "$status" -eq 0 ]
   [[ "$output" == *"warning: no record of the rules this script wrote"* ]] || false
+}
+
+@test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
+  # Fails if setup keeps a real path from the shell running the suite. The variables are
+  # seeded, then this suite's own setup runs again in a subshell, with its own teardown.
+  run bash -c "$(declare -f setup teardown)"'
+    export CODE_ROOT=/nonexistent/code CODEX_SKILLS_DIR=/nonexistent/codex CLAUDE_CONFIG_DIR=/nonexistent/claude
+    setup >/dev/null 2>&1 || exit 3
+    left="${CODE_ROOT:-}${CODEX_SKILLS_DIR:-}${CLAUDE_CONFIG_DIR:-}"
+    teardown || exit 4
+    [ -z "$left" ]'
+  [ "$status" -eq 0 ]
 }

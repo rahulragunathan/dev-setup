@@ -1,16 +1,58 @@
-# Roadmap
+# ROADMAP
 
-Open items, one row each. Detail is in the linked file.
+<!-- Vocabulary: use "Done" (never "Implemented"). Status terms: Done | In Progress | Planned | Blocked. -->
+
+**What's next.** This file holds only work that has not happened yet, at index level. It does
+not describe what shipped or how the code works today.
+
+| Looking for | Read |
+| ------------- | ------ |
+| Detail on an open bug | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| Detail on a candidate enhancement | [ENHANCEMENTS.md](ENHANCEMENTS.md) |
+| Detail on an open question | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
+| What already shipped | [CHANGELOG.md](../CHANGELOG.md) |
+| How the code works now, and ideas considered and dropped | [README.md](../README.md) |
+
+The tables below are **pointers, not summaries** — ID, title, rating, link. Nothing is
+described twice.
+
+An item's whole life is a move: it enters here and its supporting file together, and on
+completion is deleted from both, with the record written into the CHANGELOG release being
+prepared, or `[Unreleased]` where none is. IDs are never reused. Nothing here looks backward —
+completed phases are CHANGELOG releases.
+
+**Last Updated**: 2026-11-22
+
+## Status
+
+The setup programme's next step is the deep cut of the standards (ENH-12), then Codex and
+Antigravity parity. The rest of the queue is small fixes to bootstrap and `claude-setup`.
+
+## Known Issues
+
+Most severe first, and within a severity the most likely first. Both scales and full detail in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+| ID | Issue | Likelihood | Severity |
+| ---- | ------- | ---------- | ---------- |
+| [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
+| [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 
 ## Enhancements
 
+Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md](ENHANCEMENTS.md).
+
 | ID | Enhancement | Priority | Effort |
-| --- | --- | --- | --- |
+| ---- | ------------- | ---------- | -------- |
+| [ENH-12](ENHANCEMENTS.md#enh-12) | The deep cut: each rule stated once, as policy | High | ~1 day |
+| [ENH-14](ENHANCEMENTS.md#enh-14) | Make the leak tests fail when their nested setup fails | Low | ~1 hour |
 | [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config | Low | ~1 hour |
 
 ## Open Questions
 
+Decisions first, then verification gaps, then accepted risks. Kind definitions and the
+reasoning behind each in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+
 | ID | Question | Kind |
-| --- | --- | --- |
+| ---- | ---------- | ------ |
 | [UNK-03](OPEN_QUESTIONS.md#unk-03) | Verify installed Claude Code permission behavior | Verification |
 | [UNK-05](OPEN_QUESTIONS.md#unk-05) | Does Drive sync the `Skills/claude-setup` link to another machine? | Verification |

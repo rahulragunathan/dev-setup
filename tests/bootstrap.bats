@@ -3,6 +3,8 @@
 # directories, so nothing here reads or writes the real machine.
 
 setup() {
+  # A real path from the caller's shell must never reach a fixture (KI-01).
+  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
   T="$(mktemp -d)"
   CODE="$T/Code"
   mkdir -p "$CODE/dev-setup" "$CODE/Skills/alpha" "$CODE/Skills/beta" "$CODE/Skills/notes" "$T/home" "$T/bin"
@@ -113,4 +115,16 @@ install gh" ]
   CODEX_SKILLS_DIR="$T/home/codex-skills" boot
   [ "$status" -eq 0 ]
   [ "$(cd "$T/home/codex-skills/claude-setup" && pwd -P)" = "$(cd "$CODE/dev-setup/claude-setup" && pwd -P)" ]
+}
+
+@test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
+  # Fails if setup keeps a real path from the shell running the suite. The variables are
+  # seeded, then this suite's own setup runs again in a subshell, with its own teardown.
+  run bash -c "$(declare -f setup teardown)"'
+    export CODE_ROOT=/nonexistent/code CODEX_SKILLS_DIR=/nonexistent/codex CLAUDE_CONFIG_DIR=/nonexistent/claude
+    setup >/dev/null 2>&1 || exit 3
+    left="${CODE_ROOT:-}${CODEX_SKILLS_DIR:-}${CLAUDE_CONFIG_DIR:-}"
+    teardown || exit 4
+    [ -z "$left" ]'
+  [ "$status" -eq 0 ]
 }
