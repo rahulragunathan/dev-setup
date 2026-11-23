@@ -41,8 +41,8 @@ CORE="${1:?$USAGE}"
 TOOL="${2:?$USAGE}"
 TARGET="${3:-$HOME/.claude/CLAUDE.md}"
 
-CANON="" TMP="" BACKUP_TMP="" OLD_BODY="" NEW_BODY="" DELTA=""
-cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP" "$OLD_BODY" "$NEW_BODY" "$DELTA"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
+CANON="" TMP="" BACKUP_TMP=""
+cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
 trap cleanup EXIT
 
 count() { grep -cE "$1" "$2" || true; }
@@ -124,13 +124,10 @@ PYCODE
       cat "$CANON" && tail -n +"$((close_line + 1))" "$TARGET"; } > "$TMP" \
       || { echo "ASSEMBLE FAILED"; exit 1; }
     # Count the change over the block's lines only, so a marker rename counts as none.
-    OLD_BODY="$(mktemp "${TMPDIR:-/tmp}/old-block.XXXXXX")" && NEW_BODY="$(mktemp "${TMPDIR:-/tmp}/new-block.XXXXXX")" \
-      && DELTA="$(mktemp "${TMPDIR:-/tmp}/block-diff.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
-    sed -n "$((open_line + 1)),$((close_line - 1))p" "$TARGET" > "$OLD_BODY" \
-      && sed '1d;$d' "$CANON" > "$NEW_BODY" || { echo "CANNOT READ THE BLOCKS — target unchanged"; exit 1; }
-    rc=0; diff "$OLD_BODY" "$NEW_BODY" > "$DELTA" || rc=$?
+    rc=0
+    delta="$(diff <(sed -n "$((open_line + 1)),$((close_line - 1))p" "$TARGET") <(sed '1d;$d' "$CANON"))" || rc=$?
     [ "$rc" -le 1 ] || { echo "CANNOT COMPARE THE BLOCKS — target unchanged"; exit 1; }
-    added="$(grep -c '^>' "$DELTA" || true)"; removed="$(grep -c '^<' "$DELTA" || true)"
+    added="$(printf '%s\n' "$delta" | grep -c '^>' || true)"; removed="$(printf '%s\n' "$delta" | grep -c '^<' || true)"
     RESULT="updated (+$added -$removed lines)"
   fi
 
