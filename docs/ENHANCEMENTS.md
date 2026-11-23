@@ -23,7 +23,9 @@ checkpoints" though phase tasks push as they go, and the gate rationale still me
 review passes added three more: the red-evidence line names one of the three mutation triggers
 `phase-workflow` uses; `docs/KNOWN_ISSUES.md` (from the template) states its scale note twice and
 repeats ROADMAP's lifecycle rule; and `claude-setup` restates why settings are never printed, and
-how, in several steps.
+how, in several steps. The 1.1.0 CHANGELOG line on `Red:` lines omits the mutation alternative,
+and the duplicated scale note comes from the `KNOWN_ISSUES` template in dev-skills'
+`project-docs`, so the template needs the same fix.
 
 ### Why it matters
 
@@ -35,6 +37,32 @@ The programme's next step. Keep each rule in one owner, state it as policy, move
 to a project instructions file, and leave the standards the user's standing authorizations.
 
 **Source:** gpt-6.2-astra:high, gemini-4-argon-high — external review of dev-setup PR #5, passes 1, 3 and 4, 2026-11-22.
+
+---
+
+<a id="enh-14"></a>
+
+## ENH-14 — make the leak tests fail when their nested setup fails
+
+**Priority:** Low · **Effort:** ~1 hour
+**Where:** [bootstrap.bats](../tests/bootstrap.bats) — `declare -f setup teardown` · **Regression net:** the five suites
+
+### What it is
+
+Each suite's KI-01 test runs `setup` again in a child shell. A command that fails before
+`setup`'s last line is ignored, `setup`'s errors are hidden, and a failed `setup` skips
+`teardown`.
+
+### Why it matters
+
+A broken fixture could read as a passing isolation check, and leave a temporary folder.
+
+### Notes for the work
+
+Run the child with `set -e` and a `teardown` trap, keep `setup`'s errors, and share one helper
+across the five suites.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — external review of dev-setup PR #5, pass 5, 2026-11-22.
 
 ---
 
@@ -63,29 +91,3 @@ Merge the four required keys into an existing config, preserving unrelated rules
 step 2 merges `settings.json`.
 
 **Source:** gpt-6-astra — phase review pass 5, 2026-09-08.
-
----
-
-<a id="enh-13"></a>
-
-## ENH-13 — make ROADMAP's pointers and status match this repository
-
-**Priority:** Low · **Effort:** ~1 hour
-**Where:** [ROADMAP.md](ROADMAP.md) · **Regression net:** none (docs)
-
-### What it is
-
-ROADMAP says priority and kind definitions are in ENHANCEMENTS and OPEN_QUESTIONS, which
-have none. It does not point at the phase record that covers this repository's phases (kept in
-dev-skills). Its Status describes a queue that the index does not hold.
-
-### Why it matters
-
-A reader starting here follows links to definitions that are not there.
-
-### Notes for the work
-
-Add the template's scale sections to the two files, a pointer to the phase record, and a
-Status that matches the index.
-
-**Source:** gpt-6.2-astra:high, gemini-4-argon-high — external review of dev-setup PR #5, passes 3 and 4, 2026-11-22.

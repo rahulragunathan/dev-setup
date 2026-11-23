@@ -35,6 +35,7 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
+| [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 
 ## Enhancements
 
@@ -43,8 +44,8 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 | ID | Enhancement | Priority | Effort |
 | ---- | ------------- | ---------- | -------- |
 | [ENH-12](ENHANCEMENTS.md#enh-12) | The deep cut: each rule stated once, as policy | High | ~1 day |
+| [ENH-14](ENHANCEMENTS.md#enh-14) | Make the leak tests fail when their nested setup fails | Low | ~1 hour |
 | [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config | Low | ~1 hour |
-| [ENH-13](ENHANCEMENTS.md#enh-13) | Make ROADMAP's pointers and status match this repository | Low | ~1 hour |
 
 ## Open Questions
 

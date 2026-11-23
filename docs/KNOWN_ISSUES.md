@@ -65,6 +65,36 @@ One setup run tells the user both "no folders are blocked" and "earlier rules ar
 ### Notes for a fix
 
 Have the helper say which case it saw: no list and settings untouched; an empty list and its
-own rules removed. Report that wording in steps 2c and 6, and test the message, not its prefix.
+own rules removed. Report that wording in steps 2c and 6, and test the message, not its prefix. The 1.1.0
+CHANGELOG note says the missing-list report is fixed; only step 6 changed, so correct that
+note with the fix.
 
-**Source:** gpt-6.2-astra:high, gemini-4-argon-high — external review of dev-setup PR #5, passes 3 and 4, 2026-11-22.
+**Source:** gpt-6.2-astra:high, gemini-4-argon-high (missing list), gpt-6.2-astra:high (empty list) — external review of dev-setup PR #5, pass 3, 2026-11-22.
+
+---
+
+<a id="ki-04"></a>
+
+## KI-04 — ROADMAP promises definitions and a queue it does not have
+
+**Severity:** Low
+**Likelihood:** Almost always
+**Where:** [ROADMAP.md](ROADMAP.md) — `Priority definitions and full detail`
+
+### What happens
+
+ROADMAP says priority and kind definitions are in ENHANCEMENTS and OPEN_QUESTIONS, which have
+none, and its Status describes a queue the index does not hold. It also has no pointer to the
+phase record that covers this repository's phases (kept in dev-skills).
+
+### Example scenario
+
+A reader follows "Priority definitions and full detail" and finds no definitions.
+
+### Notes for a fix
+
+Add the template's scale sections to the two files, a Status that matches the index, and a
+pointer to the phase record. This was ENH-13; a claim a reader can check and find false is a
+defect.
+
+**Source:** gpt-6.2-astra:high — external review of dev-setup PR #5, pass 3, 2026-11-22; reclassified after pass 5.
