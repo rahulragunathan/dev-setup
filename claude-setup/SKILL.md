@@ -169,6 +169,8 @@ CODE_ROOT="$(dirname -- "$(cd "$HOME/.claude/skills" && pwd -P)")"
 bash "$CODE_ROOT/dev-setup/install-standards.sh" "$CODE_ROOT/dev-setup/standards/core.md" "$CODE_ROOT/dev-setup/standards/claude.md"
 ```
 
+It prints what it did: `created`, `adopted`, `updated (+A -R lines)`, or `already current`, when it wrote nothing, not even the backup. Report that word to the user, with the counts for `updated`.
+
 The script does the rest, and it is what the tests cover. It matches whole marker lines only,
 refuses a file with more than one managed block or with unbalanced markers, refuses a symlinked
 target including a dangling one, assembles a candidate and verifies *that* before it replaces

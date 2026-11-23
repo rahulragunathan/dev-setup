@@ -31,7 +31,7 @@ else
   echo "CODEX_SKILLS_DIR not set — skipping Codex skill links"
 fi
 
-for pair in markdownlint-cli2:markdownlint-cli2 bats:bats-core gh:gh; do
+for pair in markdownlint-cli2:markdownlint-cli2 bats:bats-core gh:gh osv-scanner:osv-scanner; do
   command -v "${pair%%:*}" >/dev/null 2>&1 && continue
   brew install "${pair#*:}" || { echo "INSTALL FAILED: ${pair#*:}" >&2; exit 1; }
 done

@@ -19,7 +19,7 @@ setup() {
   ln -s "$(command -v python3)" "$T/bin/python3"
   # brew records what it was asked to install; every tool starts present.
   printf '#!/bin/sh\necho "$*" >> "%s"\n' "$T/brew.log" > "$T/bin/brew"
-  for tool in markdownlint-cli2 bats gh; do printf '#!/bin/sh\n' > "$T/bin/$tool"; done
+  for tool in markdownlint-cli2 bats gh osv-scanner; do printf '#!/bin/sh\n' > "$T/bin/$tool"; done
   chmod +x "$T/bin/"*
 }
 teardown() { rm -rf "$T"; }
@@ -56,6 +56,17 @@ boot() {
   [ "$status" -eq 0 ]
   [ "$(cat "$T/brew.log")" = "install markdownlint-cli2
 install gh" ]
+}
+
+@test "installs osv-scanner when it is missing, and nothing when it is present" {
+  # Fails if the dependency scan's scanner is not among the shared tools.
+  rm "$T/bin/osv-scanner"
+  boot
+  [ "$status" -eq 0 ] || false
+  [ "$(cat "$T/brew.log")" = "install osv-scanner" ] || false
+  printf '#!/bin/sh\n' > "$T/bin/osv-scanner"; chmod +x "$T/bin/osv-scanner"; : > "$T/brew.log"
+  boot
+  [ ! -s "$T/brew.log" ]
 }
 
 @test "a failed install stops the run with a non-zero status" {

@@ -21,7 +21,7 @@ completion is deleted from both, with the record written into the CHANGELOG rele
 prepared, or `[Unreleased]` where none is. IDs are never reused. Nothing here looks backward —
 completed phases are CHANGELOG releases.
 
-**Last Updated**: 2026-11-22
+**Last Updated**: 2026-11-23
 
 ## Status
 
@@ -45,7 +45,7 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 | ---- | ------------- | ---------- | -------- |
 | [ENH-12](ENHANCEMENTS.md#enh-12) | The deep cut: each rule stated once, as policy | High | ~1 day |
 | [ENH-14](ENHANCEMENTS.md#enh-14) | Make the leak tests fail when their nested setup fails | Low | ~1 hour |
-| [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config | Low | ~1 hour |
+| [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config instead of skipping it | Low | ~1 hour |
 
 ## Open Questions
 
@@ -54,5 +54,5 @@ reasoning behind each in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 | ID | Question | Kind |
 | ---- | ---------- | ------ |
-| [UNK-03](OPEN_QUESTIONS.md#unk-03) | Verify installed Claude Code permission behavior | Verification |
+| [UNK-03](OPEN_QUESTIONS.md#unk-03) | Verify the installed Claude Code permission behavior | Verification |
 | [UNK-05](OPEN_QUESTIONS.md#unk-05) | Does Drive sync the `Skills/claude-setup` link to another machine? | Verification |

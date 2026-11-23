@@ -9,6 +9,21 @@ repo.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-23 — standards change report
+
+### Added
+
+- **`install-standards.sh` says what it did**: `created`, `adopted`, `updated (+A -R lines)`,
+  counting the block's lines and not its markers, or `already current`. When the block is
+  already current it writes nothing, not even the backup. `claude-setup` step 3 reports the word.
+- **`bootstrap.sh` installs `osv-scanner`**, which dev-skills 2.2.0's phase-end dependency scan
+  uses.
+
+### Fixed
+
+- Two ROADMAP titles now match their entries, which dev-skills 2.2.0's `roadmap.py check`
+  compares.
+
 ## [1.1.0] - 2026-11-20 — project-docs and September's rules
 
 ### Changed

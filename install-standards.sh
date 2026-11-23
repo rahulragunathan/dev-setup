@@ -10,6 +10,10 @@
 #   install-standards.sh [--adopt] <core-file> <tool-file> [target]
 #     target defaults to $HOME/.claude/CLAUDE.md
 #
+# Prints what it did: created, adopted, updated (+A -R lines), counting the
+# block's lines and not its markers, or already current, when it writes nothing,
+# not even the backup.
+#
 # Exit 0  block installed or already current
 # Exit 1  refused — the target is in a state this script will not guess at
 #
@@ -37,8 +41,8 @@ CORE="${1:?$USAGE}"
 TOOL="${2:?$USAGE}"
 TARGET="${3:-$HOME/.claude/CLAUDE.md}"
 
-CANON="" TMP="" BACKUP_TMP=""
-cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
+CANON="" TMP="" BACKUP_TMP="" OLD_BODY="" NEW_BODY="" DELTA=""
+cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP" "$OLD_BODY" "$NEW_BODY" "$DELTA"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
 trap cleanup EXIT
 
 count() { grep -cE "$1" "$2" || true; }
@@ -69,7 +73,7 @@ mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit
 
 if [ ! -e "$TARGET" ]; then
   cat "$CANON" > "$TARGET" || { echo "WRITE FAILED"; exit 1; }
-  echo "created"
+  RESULT="created"
 else
   [ -f "$TARGET" ] || { echo "TARGET IS NOT A REGULAR FILE"; exit 1; }
 
@@ -108,6 +112,7 @@ import pathlib, sys
 pathlib.Path(sys.argv[1]).read_text()
 PYCODE
     { cat "$TARGET" && printf '\n' && cat "$CANON"; } > "$TMP" || { echo "ASSEMBLE FAILED"; exit 1; }
+    RESULT="adopted"
   else
     # head/tail/cat, not awk -v: the block is multi-line, and awk -v truncates it.
     open_line="$(grep -nE "$OPEN_RE" "$TARGET" | cut -d: -f1)"
@@ -118,12 +123,29 @@ PYCODE
     { if [ "$open_line" -gt 1 ]; then head -n "$((open_line - 1))" "$TARGET" || { echo "ASSEMBLE FAILED — cannot read the lines above the block" >&2; exit 1; }; fi
       cat "$CANON" && tail -n +"$((close_line + 1))" "$TARGET"; } > "$TMP" \
       || { echo "ASSEMBLE FAILED"; exit 1; }
+    # Count the change over the block's lines only, so a marker rename counts as none.
+    OLD_BODY="$(mktemp "${TMPDIR:-/tmp}/old-block.XXXXXX")" && NEW_BODY="$(mktemp "${TMPDIR:-/tmp}/new-block.XXXXXX")" \
+      && DELTA="$(mktemp "${TMPDIR:-/tmp}/block-diff.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
+    sed -n "$((open_line + 1)),$((close_line - 1))p" "$TARGET" > "$OLD_BODY" \
+      && sed '1d;$d' "$CANON" > "$NEW_BODY" || { echo "CANNOT READ THE BLOCKS — target unchanged"; exit 1; }
+    rc=0; diff "$OLD_BODY" "$NEW_BODY" > "$DELTA" || rc=$?
+    [ "$rc" -le 1 ] || { echo "CANNOT COMPARE THE BLOCKS — target unchanged"; exit 1; }
+    added="$(grep -c '^>' "$DELTA" || true)"; removed="$(grep -c '^<' "$DELTA" || true)"
+    RESULT="updated (+$added -$removed lines)"
   fi
 
   # Verify the candidate before it replaces anything.
   one_new_block "$TMP" || { echo "CANDIDATE REJECTED — marker counts are wrong; $TARGET untouched"; exit 1; }
   diff -q <(awk -v o="$NEW_OPEN_RE" -v c="$NEW_CLOSE_RE" '$0 ~ o{p=1} p{print} $0 ~ c&&p{exit}' "$TMP") "$CANON" >/dev/null \
     || { echo "CANDIDATE REJECTED — block differs from the standards; $TARGET untouched"; exit 1; }
+
+  # Nothing to change: write nothing, not even the backup.
+  rc=0; cmp -s "$TMP" "$TARGET" || rc=$?
+  case "$rc" in
+    0) echo "already current"; exit 0 ;;
+    1) ;;
+    *) echo "CANNOT COMPARE WITH $TARGET — target unchanged"; exit 1 ;;
+  esac
 
   BACKUP="$TARGET.standards.bak"
   [ ! -L "$BACKUP" ] && { [ ! -e "$BACKUP" ] || [ -f "$BACKUP" ]; } \
@@ -133,9 +155,9 @@ PYCODE
   cp -p "$TARGET" "$BACKUP_TMP" && mv "$BACKUP_TMP" "$BACKUP" || { echo "BACKUP FAILED"; exit 1; }
 
   mv "$TMP" "$TARGET" || { echo "REPLACE FAILED"; exit 1; }
-  echo "reconciled"
 fi
 
-# Final check on whichever path ran, including create.
+# Final check on whichever path ran, including create; the result is reported only after it.
 one_new_block "$TARGET" || { echo "VERIFY FAILED — marker counts are wrong after write"; exit 1; }
+echo "$RESULT"
 exit 0

@@ -164,11 +164,12 @@ new_block() { printf '%s\n%s\n%s\n' "$OPEN" "$1" "$CLOSE"; }
   grep -q 'stale' "$TARGET.standards.bak"
 }
 
-@test "re-running is idempotent" {
+@test "re-running is idempotent and says so" {
   run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"; [ "$status" -eq 0 ]
   cp "$TARGET" "$TEST_TMP/first"
   run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"; [ "$status" -eq 0 ]
-  cmp "$TARGET" "$TEST_TMP/first"
+  cmp "$TARGET" "$TEST_TMP/first" || false
+  [ "$output" = "already current" ]
 }
 
 @test "a symlinked target is refused, not written through" {
@@ -295,4 +296,86 @@ new_block() { printf '%s\n%s\n%s\n' "$OPEN" "$1" "$CLOSE"; }
     teardown || exit 4
     [ -z "$left" ]'
   [ "$status" -eq 0 ]
+}
+
+# --- the change report ----------------------------------------------------------
+
+# installed: the target holding USER-CONTENT and the current standards block.
+installed() {
+  { echo "USER-CONTENT"; echo; } > "$TARGET"
+  bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET" >/dev/null
+}
+
+@test "an unchanged block prints already current and writes nothing" {
+  # Fails if a rerun with nothing to change replaces the file or writes a backup.
+  installed
+  rm -f "$TARGET.standards.bak"
+  local inode; inode="$(stat -f %i "$TARGET")"
+  cp "$TARGET" "$TEST_TMP/before"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$output" = "already current" ] || false
+  [ "$(stat -f %i "$TARGET")" = "$inode" ] || false
+  cmp "$TARGET" "$TEST_TMP/before" || false
+  [ ! -e "$TARGET.standards.bak" ]
+}
+
+@test "an unchanged block leaves an existing backup untouched" {
+  # Fails if the backup is rewritten when nothing changed.
+  installed
+  printf 'OLD-BACKUP\n' > "$TARGET.standards.bak"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$output" = "already current" ] || false
+  grep -qx 'OLD-BACKUP' "$TARGET.standards.bak"
+}
+
+@test "a changed block prints updated with the lines added and removed" {
+  # Fails if a real change is reported without its size, or the markers are counted.
+  installed
+  printf '# Global standards\n\n## Shell commands\n\n- Always quote paths.\n- New one.\n- Another.\n' > "$CORE"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$output" = "updated (+3 -1 lines)" ]
+}
+
+@test "an old-marker block with an unchanged body prints updated with no line changes" {
+  # Fails if the one-time marker migration is called already current, or its markers counted.
+  { echo "USER-CONTENT"; printf '%s\n' "$OLD_OPEN"; cat "$CORE"; echo; cat "$TOOL"; printf '%s\n' "$OLD_CLOSE"; } > "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$output" = "updated (+0 -0 lines)" ]
+}
+
+@test "--adopt on an unmarked file prints adopted" {
+  # Fails if adopting a file is reported as a plain update.
+  echo "USER-CONTENT" > "$TARGET"
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$output" = "adopted" ]
+}
+
+@test "--adopt on a file that already has the block reports it as current" {
+  # Fails if --adopt calls every run an adoption.
+  installed
+  run bash "$SCRIPT" --adopt "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$output" = "already current" ]
+}
+
+@test "a missing file prints created" {
+  # Control: a first install says so.
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$output" = "created" ]
+}
+
+@test "a comparison that cannot read the target refuses before any backup" {
+  # Fails if an unreadable target is taken for a changed one and backed up and replaced.
+  installed
+  rm -f "$TARGET.standards.bak"
+  chmod 000 "$TARGET"
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  chmod 644 "$TARGET"
+  [ "$status" -eq 1 ] || false
+  [ ! -e "$TARGET.standards.bak" ]
 }
