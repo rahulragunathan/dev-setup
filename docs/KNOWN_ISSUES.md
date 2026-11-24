@@ -102,6 +102,39 @@ caller's umask, and read the mode with Python rather than `stat`.
 
 ---
 
+<a id="ki-07"></a>
+
+## KI-07 — a new target's staged copy can be read or replaced before it is published
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Where:** [install-standards.sh](../install-standards.sh) — `os.O_CREAT | os.O_EXCL | os.O_WRONLY`
+
+### What happens
+
+The staged copy of a new target is created beside it, at the mode the target will have, so in a
+shared folder another user can read it while it is written, or after a failed publish until
+cleanup runs. Where another user can replace entries in that folder, the staged name can stop
+naming the file the installer wrote, and `ln` then publishes their file as the standards. A
+missing folder is now created under the caller's umask, which can make it such a folder. The
+kernel applies the folder's default ACL to the copy and to a new folder, but no test checks
+either, since macOS has no POSIX default ACLs.
+
+### Example scenario
+
+A target in a group-writable folder on Linux: the half-written `CLAUDE.md.new.<hex>` is readable
+by the group for the moment the write takes.
+
+### Notes for a fix
+
+Stage in a private folder on the same file system that inherits the parent's default ACL, or
+publish only from a folder other users cannot write. Add Linux tests comparing the target's and a
+new folder's ACL and mode with ones created directly in the same parent.
+
+**Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review passes 5 and 6, 2026-11-23.
+
+---
+
 <a id="ki-04"></a>
 
 ## KI-04 — ROADMAP promises definitions and a queue it does not have
@@ -155,29 +188,26 @@ Report "older than v2" only when the version says so, and the failed probe other
 
 ---
 
-<a id="ki-07"></a>
+<a id="ki-08"></a>
 
-## KI-07 — a new target's staged copy is visible while written, and its ACL path is untested
+## KI-08 — the Python isolation test misses the --adopt path
 
 **Severity:** Low
 **Likelihood:** Rare
-**Where:** [install-standards.sh](../install-standards.sh) — `os.O_CREAT | os.O_EXCL | os.O_WRONLY`
+**Where:** [install-standards.bats](../tests/install-standards.bats) — `the installer's Python never imports from the working directory`
 
 ### What happens
 
-The staged copy of a new target is created beside it, at the mode the target will have, so in a
-shared folder another user can read it while it is written, or after a failed publish until
-cleanup runs. The kernel applies the folder's default ACL to it, but no test checks that, since
-macOS has no POSIX default ACLs.
+The test plants modules in the caller's folder and runs a new install and an update, but never
+`--adopt`, and the `stat` module it shadows is already loaded when Python starts. Removing `-I`
+from the adopt path, or from the update path alone, would leave it green.
 
 ### Example scenario
 
-A target in a group-writable folder on Linux: the half-written `CLAUDE.md.new.<hex>` is readable
-by the group for the moment the write takes.
+A later edit drops `-I` from the heredoc call that reads the target; every test still passes.
 
 ### Notes for a fix
 
-Stage in a private folder on the same file system that inherits the parent's default ACL, and
-add a Linux test comparing the target's ACL with a file created directly in the same folder.
+Exercise each of the three Python calls on its own, each with a planted module it really imports.
 
-**Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review pass 5, 2026-11-23.
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-skills 2.2.0 phase review pass 6, 2026-11-23.
