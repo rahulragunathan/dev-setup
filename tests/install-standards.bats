@@ -442,7 +442,7 @@ installed() {
   chmod 640 "$TARGET"
   printf 'changed\n' >> "$CORE"
   mkdir -p "$TEST_TMP/bin"
-  printf '#!/bin/sh\ncase "$1" in -f) echo "  File: \\"$3\\""; echo "    ID: 0 Namelen: 255"; exit 1 ;; -c) exec /usr/bin/stat -f %%Lp "$3" ;; esac\nexit 1\n' > "$TEST_TMP/bin/stat"
+  printf '#!/bin/sh\ncase "$1" in -f) echo "  File: \\"$3\\""; echo "    ID: 0 Namelen: 255"; exit 1 ;; -c) exec python3 -c "import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])" "$3" ;; esac\nexit 1\n' > "$TEST_TMP/bin/stat"
   chmod +x "$TEST_TMP/bin/stat"
   PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
   [ "$status" -eq 0 ] || false
