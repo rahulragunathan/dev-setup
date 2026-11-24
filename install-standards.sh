@@ -74,7 +74,9 @@ mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit
 if [ ! -e "$TARGET" ]; then
   # Staged beside the target and published with ln, which refuses an existing name: a
   # failed write leaves nothing, and a file that appeared meanwhile is never written over.
-  STAGE="$(mktemp "${TARGET}.new.XXXXXX")" && chmod 644 "$STAGE" && cat "$CANON" > "$STAGE" \
+  # mktemp's 0600 holds while it is written; then the mode a new file would get under the umask.
+  STAGE="$(mktemp "${TARGET}.new.XXXXXX")" && cat "$CANON" > "$STAGE" \
+    && chmod "$(printf '%o' $(( 0666 & ~0$(umask) )))" "$STAGE" \
     && ln "$STAGE" "$TARGET" || { echo "WRITE FAILED — or $TARGET appeared meanwhile; target unchanged"; exit 1; }
   RESULT="created"
 else
@@ -170,7 +172,9 @@ PYCODE
   # Replace the backup inode instead of writing through a possible hard link.
   BACKUP_TMP="$(mktemp "${TARGET}.backup.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
   cp -p "$TARGET" "$BACKUP_TMP" || { echo "BACKUP FAILED"; exit 1; }
-  chmod "$(stat -f %Lp "$TARGET" 2>/dev/null || stat -c %a "$TARGET")" "$TMP" || { echo "CANNOT COPY THE TARGET'S MODE"; exit 1; }
+  # Python, not stat: BSD and GNU stat read -f differently, and a failed probe can still print.
+  python3 -c 'import os, stat, sys; os.chmod(sys.argv[2], stat.S_IMODE(os.stat(sys.argv[1]).st_mode))' \
+    "$TARGET" "$TMP" || { echo "CANNOT COPY THE TARGET'S MODE"; exit 1; }
   # Last check before the rename: the backup must be the snapshot, so nothing changed meanwhile.
   # Only an edit in the instant between this check and the rename can still be lost.
   cmp -s "$SNAP" "$BACKUP_TMP" && cmp -s "$SNAP" "$TARGET" \

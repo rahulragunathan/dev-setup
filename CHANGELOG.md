@@ -24,8 +24,8 @@ repo.
 - **`install-standards.sh` keeps an edit made while it runs.** It reads the target once, works
   from that snapshot, and refuses if the live file changed, on the `already current` path too and
   again just before the rename; only an edit in that last instant can still be lost. An update
-  keeps the target's file mode, and a new file is staged and published with `ln`, so a failed
-  write leaves nothing behind.
+  keeps the target's file mode, on Linux as on macOS. A new file is staged and published with
+  `ln`, so a failed write leaves nothing behind, and gets the mode the caller's umask allows.
 - Two ROADMAP titles now match their entries, which dev-skills 2.2.0's `roadmap.py check`
   compares.
 

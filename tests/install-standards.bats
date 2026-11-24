@@ -427,6 +427,28 @@ installed() {
   [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o644 ]
 }
 
+@test "a new target follows the caller's umask" {
+  # Fails if the created file gets a fixed 0644 that a restrictive umask forbids (pass 3, Codex 6).
+  umask 077
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o600 ]
+}
+
+@test "an update keeps the target's mode where stat is GNU's" {
+  # Fails if BSD stat's -f is tried first: GNU stat reads it as --file-system, prints file-system
+  # lines and fails, and chmod gets those lines with the mode (pass 3, Gemini 1, Codex 16).
+  installed
+  chmod 640 "$TARGET"
+  printf 'changed\n' >> "$CORE"
+  mkdir -p "$TEST_TMP/bin"
+  printf '#!/bin/sh\ncase "$1" in -f) echo "  File: \\"$3\\""; echo "    ID: 0 Namelen: 255"; exit 1 ;; -c) exec /usr/bin/stat -f %%Lp "$3" ;; esac\nexit 1\n' > "$TEST_TMP/bin/stat"
+  chmod +x "$TEST_TMP/bin/stat"
+  PATH="$TEST_TMP/bin:$PATH" run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o640 ]
+}
+
 @test "a new target is never left half written" {
   # Fails if the create path writes in place, so a failed write leaves a partial file (Codex 15).
   mkdir -p "$TEST_TMP/bin"
