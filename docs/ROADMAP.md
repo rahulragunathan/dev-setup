@@ -38,6 +38,7 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | Medium |
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 | [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |
+| [KI-07](KNOWN_ISSUES.md#ki-07) | A new target's staged copy is visible while written, and its ACL path is untested | Rare | Low |
 
 ## Enhancements
 

@@ -70,7 +70,7 @@ CANON="$(mktemp "${TMPDIR:-/tmp}/standards.XXXXXX")" || { echo "MKTEMP FAILED"; 
 printf '%s\n' "$OPEN_LINE" "$core_text" "" "$tool_text" "$CLOSE_LINE" > "$CANON" \
   || { echo "CANNOT ASSEMBLE STANDARDS"; exit 1; }
 
-mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit 1; }
+(umask "$CALLER_UMASK" && mkdir -p "$(dirname "$TARGET")") || { echo "CANNOT CREATE TARGET DIRECTORY"; exit 1; }
 
 # Test the link before testing existence: a dangling symlink satisfies `! -e`,
 # so the create path would follow it and write outside the config directory.
@@ -83,7 +83,7 @@ if [ ! -e "$TARGET" ]; then
   # default ACL; written through the descriptor that created it, which a umask without owner
   # write allows.
   # The name is printed first, so cleanup removes a copy whose write failed.
-  STAGE="$(python3 -c '
+  STAGE="$(python3 -I -c '
 import os, secrets, sys
 data = open(sys.argv[1], "rb").read()
 os.umask(int(sys.argv[3], 8))
@@ -137,7 +137,7 @@ else
   if [ "$n_open" = "0" ]; then
     # Unmarked bytes carry no ownership information, whatever their headings.
     [ "$ADOPT" = 1 ] || { echo "UNMARKED FILE — review and reconcile it, then use --adopt; target unchanged" >&2; exit 1; }
-    python3 - "$SNAP" <<'PYCODE' || { echo "UNREADABLE TARGET — target unchanged" >&2; exit 1; }
+    python3 -I - "$SNAP" <<'PYCODE' || { echo "UNREADABLE TARGET — target unchanged" >&2; exit 1; }
 import pathlib, sys
 pathlib.Path(sys.argv[1]).read_text()
 PYCODE
@@ -194,7 +194,7 @@ PYCODE
   BACKUP_TMP="$(mktemp "${TARGET}.backup.XXXXXX")" || { echo "MKTEMP FAILED"; exit 1; }
   cp -p "$TARGET" "$BACKUP_TMP" || { echo "BACKUP FAILED"; exit 1; }
   # Python, not stat: BSD and GNU stat read -f differently, and a failed probe can still print.
-  python3 -c 'import os, stat, sys; os.chmod(sys.argv[2], stat.S_IMODE(os.stat(sys.argv[1]).st_mode))' \
+  python3 -I -c 'import os, stat, sys; os.chmod(sys.argv[2], stat.S_IMODE(os.stat(sys.argv[1]).st_mode))' \
     "$TARGET" "$TMP" || { echo "CANNOT COPY THE TARGET'S MODE"; exit 1; }
   # Last check before the rename: the backup must be the snapshot, so nothing changed meanwhile.
   # Only an edit in the instant between this check and the rename can still be lost.

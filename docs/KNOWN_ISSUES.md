@@ -152,3 +152,32 @@ A broken Homebrew bottle fails to load; setup says to upgrade, and the upgrade c
 Report "older than v2" only when the version says so, and the failed probe otherwise.
 
 **Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23.
+
+---
+
+<a id="ki-07"></a>
+
+## KI-07 — a new target's staged copy is visible while written, and its ACL path is untested
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [install-standards.sh](../install-standards.sh) — `os.O_CREAT | os.O_EXCL | os.O_WRONLY`
+
+### What happens
+
+The staged copy of a new target is created beside it, at the mode the target will have, so in a
+shared folder another user can read it while it is written, or after a failed publish until
+cleanup runs. The kernel applies the folder's default ACL to it, but no test checks that, since
+macOS has no POSIX default ACLs.
+
+### Example scenario
+
+A target in a group-writable folder on Linux: the half-written `CLAUDE.md.new.<hex>` is readable
+by the group for the moment the write takes.
+
+### Notes for a fix
+
+Stage in a private folder on the same file system that inherits the parent's default ACL, and
+add a Linux test comparing the target's ACL with a file created directly in the same folder.
+
+**Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review pass 5, 2026-11-23.

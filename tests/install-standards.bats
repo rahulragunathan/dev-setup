@@ -445,6 +445,26 @@ installed() {
   [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o444 ]
 }
 
+@test "a missing target folder is created under the caller's umask" {
+  # Fails if the folder is made under the script's private umask, so a 022 caller gets 0700
+  # (pass 5, Codex 13, Gemini 7).
+  umask 022
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TEST_TMP/new/dir/CLAUDE.md"
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TEST_TMP/new/dir")" = 0o755 ]
+}
+
+@test "the installer's Python never imports from the working directory" {
+  # Fails if a module in the caller's folder shadows the standard library the helper imports
+  # (pass 5, Codex 2).
+  mkdir -p "$TEST_TMP/cwd"
+  printf 'open("%s/HIJACKED", "w").close()\nfrom random import *\n' "$TEST_TMP" > "$TEST_TMP/cwd/secrets.py"
+  cp "$TEST_TMP/cwd/secrets.py" "$TEST_TMP/cwd/stat.py"
+  (cd "$TEST_TMP/cwd" && umask 022 && bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET" && printf 'x\n' >> "$CORE" && bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET")
+  [ -f "$TARGET" ] || false
+  [ ! -e "$TEST_TMP/HIJACKED" ]
+}
+
 @test "an update keeps the target's mode where stat is GNU's" {
   # Fails if BSD stat's -f is tried first: GNU stat reads it as --file-system, prints file-system
   # lines and fails, and chmod gets those lines with the mode (pass 3, Gemini 1, Codex 16).
