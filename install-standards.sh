@@ -41,6 +41,11 @@ CORE="${1:?$USAGE}"
 TOOL="${2:?$USAGE}"
 TARGET="${3:-$HOME/.claude/CLAUDE.md}"
 
+# The script's own working files are private and writable whatever the caller's umask; a
+# new target is created under the caller's umask, kept here.
+CALLER_UMASK="$(umask)"
+umask 077
+
 CANON="" TMP="" BACKUP_TMP="" SNAP="" STAGE="" OLD_BODY="" NEW_BODY=""
 cleanup() { local f; for f in "$CANON" "$TMP" "$BACKUP_TMP" "$SNAP" "$STAGE" "$OLD_BODY" "$NEW_BODY"; do [ -n "$f" ] && rm -f -- "$f"; done; return 0; }
 trap cleanup EXIT
@@ -74,9 +79,25 @@ mkdir -p "$(dirname "$TARGET")" || { echo "CANNOT CREATE TARGET DIRECTORY"; exit
 if [ ! -e "$TARGET" ]; then
   # Staged beside the target and published with ln, which refuses an existing name: a
   # failed write leaves nothing, and a file that appeared meanwhile is never written over.
-  # mktemp's 0600 holds while it is written; then the mode a new file would get under the umask.
-  STAGE="$(mktemp "${TARGET}.new.XXXXXX")" && cat "$CANON" > "$STAGE" \
-    && chmod "$(printf '%o' $(( 0666 & ~0$(umask) )))" "$STAGE" \
+  # Created as any new file is, under the caller's umask, so the kernel applies it and any
+  # default ACL; written through the descriptor that created it, which a umask without owner
+  # write allows.
+  # The name is printed first, so cleanup removes a copy whose write failed.
+  STAGE="$(python3 -c '
+import os, secrets, sys
+data = open(sys.argv[1], "rb").read()
+os.umask(int(sys.argv[3], 8))
+while True:
+    path = "%s.new.%s" % (sys.argv[2], secrets.token_hex(4))
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        break
+    except FileExistsError:
+        continue
+print(path, flush=True)
+with os.fdopen(fd, "wb") as out:
+    out.write(data)
+' "$CANON" "$TARGET" "$CALLER_UMASK")" \
     && ln "$STAGE" "$TARGET" || { echo "WRITE FAILED — or $TARGET appeared meanwhile; target unchanged"; exit 1; }
   RESULT="created"
 else

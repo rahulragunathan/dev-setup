@@ -435,6 +435,16 @@ installed() {
   [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o600 ]
 }
 
+@test "a new target is created under a umask that removes owner write" {
+  # Fails if the staged copy is created first and then reopened for writing, which a umask
+  # without owner write refuses (pass 4, Codex 7).
+  umask 0222
+  run bash "$SCRIPT" "$CORE" "$TOOL" "$TARGET"
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *created* ]] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$TARGET")" = 0o444 ]
+}
+
 @test "an update keeps the target's mode where stat is GNU's" {
   # Fails if BSD stat's -f is tried first: GNU stat reads it as --file-system, prints file-system
   # lines and fails, and chmod gets those lines with the mode (pass 3, Gemini 1, Codex 16).

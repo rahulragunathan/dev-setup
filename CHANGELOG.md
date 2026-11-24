@@ -25,7 +25,9 @@ repo.
   from that snapshot, and refuses if the live file changed, on the `already current` path too and
   again just before the rename; only an edit in that last instant can still be lost. An update
   keeps the target's file mode, on Linux as on macOS. A new file is staged and published with
-  `ln`, so a failed write leaves nothing behind, and gets the mode the caller's umask allows.
+  `ln`, so a failed write leaves nothing behind. It is created under the caller's umask, so it
+  gets the mode a new file would get there, and it is written through the descriptor that created
+  it, so a umask without owner write cannot stop it. The script's working files are private.
 - Two ROADMAP titles now match their entries, which dev-skills 2.2.0's `roadmap.py check`
   compares.
 
