@@ -42,15 +42,20 @@ rule() {
   [[ "$R" == *"never push, merge, tag, or touch the default branch"* ]] || false
   [[ "$R" == *"through the main agent"* ]] || false
   [[ "$R" != *"approved checkpoints"* ]] || false
+  ! grep -qi 'approved checkpoints' "$CLAUDE" || false
 }
 
 @test "the phase gate names no stash" {
-  # Fails if the gate rule loses its pushed, clean or ready condition, or argues from stash.
+  # Fails if the gate rule loses its pushed, clean or ready condition, stops making
+  # phase-workflow's checks a prerequisite and asking when it is missing, or argues from stash.
   R="$(rule 'phase gate' "$CORE")" || false
   [[ "$R" == *"pushed"* ]] || false
   [[ "$R" == *"clean"* ]] || false
   [[ "$R" == *"ready for review"* ]] || false
   [[ "$R" != *"stash"* ]] || false
+  [[ "$R" == *"dev-skills:phase-workflow"* ]] || false
+  [[ "$R" == *"ask"* ]] || false
+  ! grep -qi 'stash' "$CORE" || false
 }
 
 @test "the strong-model tier lists no code review" {
@@ -60,6 +65,7 @@ rule() {
   [[ "$R" == *"Sonnet"* ]] || false
   [[ "$R" == *"strong model"* ]] || false
   [[ "$R" != *"code review"* ]] || false
+  ! grep -i 'strong model' "$CLAUDE" | grep -qi 'code review' || false
 }
 
 @test "the trailer source rule lives in core only" {
@@ -68,30 +74,37 @@ rule() {
   R="$(rule 'Co-Authored-By' "$CORE")" || false
   [[ "$R" == *"the model that wrote that commit"* ]] || false
   [[ "$R" == *"does not state it, ask"* ]] || false
-  C="$(rule 'Co-Authored-By' "$CLAUDE")" || false
-  [[ "$C" != *"does not state it, ask"* ]] || false
-  [[ "$C" != *"comes from the harness"* ]] || false
-  [[ "$C" != *"own recall"* ]] || false
+  [[ "$R" == *"own recall"* ]] || false
+  rule 'Co-Authored-By' "$CLAUDE" >/dev/null || false
+  ! grep -qiE 'does not state it, ask|comes from the harness|harness states|own recall' "$CLAUDE" || false
 }
 
 @test "the Red: procedure lives in phase-workflow" {
-  # Fails if core drops the failure-condition rule, drops its owner from that rule, or keeps
-  # the Red: procedure that phase-workflow owns.
+  # Fails if core drops the failure-condition rule, its owner, or the duty to have red
+  # evidence for every test a phase adds or changes, or keeps the Red: procedure itself.
   R="$(rule 'failure condition before you write it' "$CORE")" || false
   [[ "$R" == *"dev-skills:phase-workflow"* ]] || false
+  [[ "$R" == *"red evidence"* ]] || false
   ! grep -q 'Red:' "$CORE" || false
 }
 
 @test "the real sources install cleanly" {
   # Fails if the installer refuses the real files, writes an unbalanced block, drops the
   # covering line from the installed text, or is not idempotent on them.
+  [ -n "${BATS_TEST_TMPDIR:-}" ] && [ -d "$BATS_TEST_TMPDIR" ] || false
   local target="$BATS_TEST_TMPDIR/CLAUDE.md"
   run bash "$REPO/install-standards.sh" "$CORE" "$CLAUDE" "$target"
   [ "$status" -eq 0 ] || false
   [ "$output" = "created" ] || false
   [ "$(grep -cxF '<!-- >>> global standards (managed by dev-setup) >>> -->' "$target")" -eq 1 ] || false
   [ "$(grep -cxF '<!-- <<< global standards <<< -->' "$target")" -eq 1 ] || false
-  grep -qF 'Where a rule names a skill, load it when the rule applies' "$target" || false
+  # The block between the markers is core, a blank line, then the Claude file, all of both.
+  python3 -I -c '
+import sys
+core, tool, target = (open(p).read() for p in sys.argv[1:4])
+block = target.split("managed by dev-setup) >>> -->\n", 1)[1].split("\n<!-- <<< global standards", 1)[0]
+sys.exit(0 if block == core.rstrip("\n") + "\n\n" + tool.rstrip("\n") else "installed block differs from the sources")' \
+    "$CORE" "$CLAUDE" "$target" || false
   run bash "$REPO/install-standards.sh" "$CORE" "$CLAUDE" "$target"
   [ "$status" -eq 0 ] || false
   [ "$output" = "already current" ] || false
@@ -100,6 +113,7 @@ rule() {
 @test "the installed standards pass the lint" {
   # Fails if the joined block is Markdown the repository's lint config rejects.
   command -v markdownlint-cli2 >/dev/null || skip "markdownlint-cli2 not installed"
+  [ -n "${BATS_TEST_TMPDIR:-}" ] && [ -d "$BATS_TEST_TMPDIR" ] || false
   local target="$BATS_TEST_TMPDIR/CLAUDE.md"
   bash "$REPO/install-standards.sh" "$CORE" "$CLAUDE" "$target" >/dev/null
   run markdownlint-cli2 --config "$REPO/markdownlint.jsonc" "$target"

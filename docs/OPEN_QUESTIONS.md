@@ -55,29 +55,3 @@ After the first bootstrap on this machine, look at `Code/Skills/claude-setup` on
 before running bootstrap there, with `ls -la`.
 
 **Source:** final review of the standards split, 2026-11-18.
-
----
-
-<a id="unk-06"></a>
-
-## UNK-06 — can an ancestor `CLAUDE.md` hide a repo's `AGENTS.md` from Claude Code?
-
-**Kind:** Verification
-
-### The question
-
-The standards say new projects keep their instructions in `AGENTS.md`, which Claude Code reads.
-A reviewer cited Claude Code's instruction-file selection as letting a `CLAUDE.md` in an ancestor
-folder suppress a nested repo's `AGENTS.md`. This repo sits under `Code/`, and some ancestors hold
-instruction files.
-
-### Why it matters
-
-If it holds, the 1.3.0 `AGENTS.md` here, and in every nested repo, is silently not loaded.
-
-### What would settle it
-
-Start a session in a nested repo whose ancestor has a `CLAUDE.md`, and check which files load.
-Read the [memory reference](https://code.claude.com/docs/en/memory#agentsmd) for the selection rule.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.

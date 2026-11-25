@@ -40,6 +40,34 @@ rating hides which you are looking at. Both still get fixed.
 
 ---
 
+<a id="ki-11"></a>
+
+## KI-11 — the settings helpers can drop a change made while they run
+
+**Severity:** Critical
+**Likelihood:** Rare
+**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`
+
+### What happens
+
+Both helpers read all of `settings.json`, change one part, and replace the whole file, so a change
+made in between is lost. `blocked-folders.sh` also records the rules it owns before the settings
+write; if that write fails, a retry treats the surviving old rule as the user's.
+
+### Example scenario
+
+The user adds a deny rule by hand while `/claude-setup` runs step 2c; the helper's write removes it.
+
+### Notes for a fix
+
+Re-read and compare the file just before the replace, as `install-standards.sh` does, and make the
+settings write and the ownership record recoverable together: an interruption between them must
+leave neither the user's rules nor the script's own rules misattributed.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25; rated Critical in pass 2.
+
+---
+
 <a id="ki-07"></a>
 
 ## KI-07 — a new target's staged copy can be read or replaced before it is published
@@ -101,6 +129,34 @@ planted module it really imports.
 
 ---
 
+<a id="ki-05"></a>
+
+## KI-05 — install-standards.sh has edge cases at the target and in file modes
+
+**Severity:** High
+**Likelihood:** Rare
+**Where:** [install-standards.sh](../install-standards.sh) — `ln "$STAGE" "$TARGET"`
+
+### What happens
+
+If a folder, or a link to one, appears at the target or the backup name, `ln` and `mv` place
+the file inside it instead of failing. A change to the target's permissions alone passes both
+byte comparisons, and the mode is read once, so a tightened mode can be loosened by the rename.
+
+### Example scenario
+
+A folder named `CLAUDE.md` appears in `~/.claude/` while the installer runs; the new file is
+placed inside it, and the real target is never written.
+
+### Notes for a fix
+
+Refuse a folder at either name, and copy and compare the mode at the last check. (Staging at the
+caller's umask and reading the mode with Python shipped in 1.2.0.)
+
+**Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23; rated High in dev-setup 1.3.0 review pass 2 (a loosened mode is published silently).
+
+---
+
 <a id="ki-03"></a>
 
 ## KI-03 — the private-folder helper still reports "no folders are blocked" when it cannot know
@@ -154,61 +210,6 @@ into the conversation.
 
 Report counts and the list's line numbers instead of the paths, and test stdout and stderr with a
 distinctive marker in a folder name.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
-
----
-
-<a id="ki-05"></a>
-
-## KI-05 — install-standards.sh has edge cases at the target and in file modes
-
-**Severity:** Medium
-**Likelihood:** Rare
-**Where:** [install-standards.sh](../install-standards.sh) — `ln "$STAGE" "$TARGET"`
-
-### What happens
-
-If a folder, or a link to one, appears at the target or the backup name, `ln` and `mv` place
-the file inside it instead of failing. A change to the target's permissions alone passes both
-byte comparisons, and the mode is read once, so a tightened mode can be loosened by the rename.
-
-### Example scenario
-
-A folder named `CLAUDE.md` appears in `~/.claude/` while the installer runs; the new file is
-placed inside it, and the real target is never written.
-
-### Notes for a fix
-
-Refuse a folder at either name, and copy and compare the mode at the last check. (Staging at the
-caller's umask and reading the mode with Python shipped in 1.2.0.)
-
-**Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23.
-
----
-
-<a id="ki-11"></a>
-
-## KI-11 — the settings helpers can drop a change made while they run
-
-**Severity:** Medium
-**Likelihood:** Rare
-**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`
-
-### What happens
-
-Both helpers read all of `settings.json`, change one part, and replace the whole file, so a change
-made in between is lost. `blocked-folders.sh` also records the rules it owns before the settings
-write; if that write fails, a retry treats the surviving old rule as the user's.
-
-### Example scenario
-
-The user adds a deny rule by hand while `/claude-setup` runs step 2c; the helper's write removes it.
-
-### Notes for a fix
-
-Re-read and compare the file just before the replace, as `install-standards.sh` does, and write
-the ownership record only after the settings write succeeds.
 
 **Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
 

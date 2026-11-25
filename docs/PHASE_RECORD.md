@@ -28,6 +28,7 @@ its own PR first (merged, tag `v2.2.2`).
 
 **What landed.** The cut, the standards tests, `AGENTS.md`, claude-setup's single no-print rule
 and the 1.3.0 release docs, with ENH-12 closed. Deviations from the design: the installed text is
-about 2,500 words against the revised 1,600–2,000 estimate, because more rules stayed whole after
+about 2,600 words against the revised 1,600–2,000 estimate, because more rules stayed whole after
 the plan review and the phase review; the code review filed ENH-15 (step 6a), and pass 1 of the
-phase review filed KI-09, KI-10, KI-11 and UNK-06.
+phase review filed KI-09, KI-10, KI-11 and UNK-06; pass 2 settled UNK-06 from Anthropic's
+docs and rated KI-11 Critical and KI-05 High.

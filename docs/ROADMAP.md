@@ -36,12 +36,12 @@ Most severe first, and within a severity the most likely first. Both scales and 
 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
+| [KI-11](KNOWN_ISSUES.md#ki-11) | The settings helpers can drop a change made while they run | Rare | Critical |
 | [KI-07](KNOWN_ISSUES.md#ki-07) | A new target's staged copy can be read or replaced before it is published | Rare | High |
 | [KI-09](KNOWN_ISSUES.md#ki-09) | Claude-setup's settings helpers run Python without isolation | Rare | High |
+| [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | High |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
 | [KI-10](KNOWN_ISSUES.md#ki-10) | Step 2c puts the private folders' paths into the transcript | Likely | Medium |
-| [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | Medium |
-| [KI-11](KNOWN_ISSUES.md#ki-11) | The settings helpers can drop a change made while they run | Rare | Medium |
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 | [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |
 | [KI-08](KNOWN_ISSUES.md#ki-08) | The Python isolation test misses the --adopt path | Rare | Low |
@@ -65,4 +65,3 @@ reasoning behind each in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 | ---- | ---------- | ------ |
 | [UNK-03](OPEN_QUESTIONS.md#unk-03) | Verify the installed Claude Code permission behavior | Verification |
 | [UNK-05](OPEN_QUESTIONS.md#unk-05) | Does Drive sync the `Skills/claude-setup` link to another machine? | Verification |
-| [UNK-06](OPEN_QUESTIONS.md#unk-06) | Can an ancestor `CLAUDE.md` hide a repo's `AGENTS.md` from Claude Code? | Verification |

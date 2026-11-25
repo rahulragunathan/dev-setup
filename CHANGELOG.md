@@ -22,21 +22,26 @@ repo.
   the rule must hold without the skill: the merge-method detail, the phase gate's reflog and
   stash rationale, the `Red:` record and mutation procedure, the whole-branch `/simplify` pass,
   the drift check's phase-end detail, the cost grading of abstractions and the roadmap
-  lifecycle's detail. `core.md` and `claude.md` drop from 2,962 words to about 2,500.
+  lifecycle's detail. `core.md` and `claude.md` drop from 2,962 words to about 2,600.
 - **Four contradictions are fixed.** Subagent work reaches origin through the main agent, with no
   "approved checkpoints"; the gate rule no longer argues from stash; the strong-model tier no
   longer lists code review, which subagents may not do; and where the commit trailer's model name
   comes from is stated once, in the core, with only the form and the settings-alias pitfall in
   `claude.md`.
-- **Smaller corrections.** A new branch is published tracking `origin/<branch>`, inside a phase
-  after the phase record's first commit; the before-hand-off doc duty covers config keys and
-  diagram labels; the `/simplify` guardrail is stated inline rather than by a section number.
+- **Smaller corrections.** Inside a phase, a new branch is published only once the current
+  phase's record is committed on it. The phase gate's conditions are named as its visible results,
+  with phase-workflow's reviews first, and an agent without the skill asks before marking a PR
+  ready. The before-hand-off doc duty names config keys and diagram labels. `/simplify` states its
+  guardrail inline instead of pointing to a section of phase-workflow. The `AGENTS.md` rule says
+  when Claude Code needs a `CLAUDE.md` that imports it.
 - **"Decisions taken and not taken" moves to a new `AGENTS.md`.** README keeps setup and usage,
   and ROADMAP points to each.
 - **`claude-setup` states once, in its opening, that settings files are never printed**, naming
   `~/.claude.json` as well as `settings.json`; steps 2, 2b, 2c and 4 keep a short reminder.
 - **`docs/KNOWN_ISSUES.md` states its scale note once**, as the dev-skills 2.2.2 template does.
-  KI-05 drops the two halves 1.2.0 fixed, and KI-07 is rated High.
+  KI-05 drops the two halves 1.2.0 fixed and is rated High; KI-07 is rated High and KI-11
+  Critical. UNK-06 is settled: Claude Code skips `AGENTS.md` under a project `CLAUDE.md`, which the
+  `AGENTS.md` rule now says.
 
 ### Added
 
