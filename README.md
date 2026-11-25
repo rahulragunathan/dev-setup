@@ -45,4 +45,5 @@ lists that the CLI accepts. Nothing breaks; the CLI is the gate.
 ## Tests
 
 `bats tests/ claude-setup/tests/` runs every test against a fake home directory and a fake `Code` tree, with `brew`
-faked. They never touch the real machine.
+faked. They never touch the real machine. `tests/standards.bats` reads the real standards files and
+installs them into a test folder.

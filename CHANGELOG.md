@@ -17,27 +17,31 @@ repo.
   a covering line: where a rule names a skill, load it when the rule applies; if it is not
   available, the rule as written still holds, the agent says once that the skill is missing,
   doesn't rebuild its procedure from memory, and asks before any action the text does not
-  settle. Rules a dev-skills skill states in full keep one line naming it; their procedure is
-  gone: the merge-method detail, the phase gate's reflog and stash rationale, the `Red:` record
-  and mutation procedure, and the drift-check detail. Rules that govern work outside a phase,
-  and every authorization, stay whole. Also gone from the standards, to their owners: the
-  whole-branch `/simplify` pass (now a pointer to `phase-workflow`), the drift check beyond the
-  name check, and the detail of the docs' split by tense and the roadmap lifecycle.
-  `core.md` and `claude.md` drop from 2,962 words to about 2,450.
+  settle. Rules that govern work outside a phase, and every authorization, stay whole. Procedure
+  a dev-skills skill states in full is gone from the standards, leaving a one-line pointer where
+  the rule must hold without the skill: the merge-method detail, the phase gate's reflog and
+  stash rationale, the `Red:` record and mutation procedure, the whole-branch `/simplify` pass,
+  the drift check's phase-end detail, the cost grading of abstractions and the roadmap
+  lifecycle's detail. `core.md` and `claude.md` drop from 2,962 words to about 2,500.
 - **Four contradictions are fixed.** Subagent work reaches origin through the main agent, with no
   "approved checkpoints"; the gate rule no longer argues from stash; the strong-model tier no
-  longer lists code review, which subagents may not do; and the commit-trailer source rule is
-  stated once, in the core, with only the form and the settings-alias pitfall in `claude.md`.
+  longer lists code review, which subagents may not do; and where the commit trailer's model name
+  comes from is stated once, in the core, with only the form and the settings-alias pitfall in
+  `claude.md`.
+- **Smaller corrections.** A new branch is published tracking `origin/<branch>`, inside a phase
+  after the phase record's first commit; the before-hand-off doc duty covers config keys and
+  diagram labels; the `/simplify` guardrail is stated inline rather than by a section number.
 - **"Decisions taken and not taken" moves to a new `AGENTS.md`.** README keeps setup and usage,
   and ROADMAP points to each.
-- **`claude-setup` states once, in its opening, that settings files are never printed** and why;
-  steps 2 and 2b keep a short reminder.
+- **`claude-setup` states once, in its opening, that settings files are never printed**, naming
+  `~/.claude.json` as well as `settings.json`; steps 2, 2b, 2c and 4 keep a short reminder.
 - **`docs/KNOWN_ISSUES.md` states its scale note once**, as the dev-skills 2.2.2 template does.
+  KI-05 drops the two halves 1.2.0 fixed, and KI-07 is rated High.
 
 ### Added
 
-- **`tests/standards.bats`** pins the covering line, each fixed contradiction with a check that
-  the rule it guarded is still there, and a clean install of the real standards files.
+- **`tests/standards.bats`** pins the covering line, each fixed contradiction on the rule it
+  guards, a clean install of the real standards files and their lint.
 
 ## [1.2.0] - 2026-11-23 — standards change report
 

@@ -6,19 +6,19 @@
 
 ### Git
 
-- Trailer form: `Co-Authored-By: Claude <model name the harness states> <noreply@anthropic.com>`. End PR bodies with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. The model name comes from the harness, never from `~/.claude/settings.json`, whose alias (`opus`) has no version and goes stale after `/model`, and never from your own recall, which answers from training data a generation behind.
+- Trailer form: `Co-Authored-By: Claude <model name the harness states> <noreply@anthropic.com>`. End PR bodies with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. `~/.claude/settings.json` is never the source of the model name: its alias (`opus`) has no version and goes stale after `/model`.
 
 ### Development process
 
-- **`/simplify` runs at the refactor step when the change added or reshaped code**, while green, on the change just made: in a one-off edit as much as inside a phase. Skip it for tests-only, docs-only and one-line changes. Re-run the tests and confirm green afterwards, since it edits the working tree. Inside a phase, `dev-skills:phase-workflow` also runs it once on the whole branch diff. **Simpler, not shorter**; `dev-skills:phase-workflow` §3 step 2 has the guardrail on what to reject.
+- **`/simplify` runs at the refactor step when the change added or reshaped code**, while green, on the change just made: in a one-off edit as much as inside a phase. Skip it for tests-only, docs-only and one-line changes. Re-run the tests and confirm green afterwards, since it edits the working tree. **Simpler, not shorter**: reject a rewrite that nests ternaries, trades readability for fewer lines, folds unrelated concerns together, or deletes an abstraction that was organising the code.
 - **Present design and implementation plans in plan mode**, and ask for approval through its approve step, not as a chat message or a file link alone.
 
 ### Subagents
 
 - Three uses, and only three. **Parallel implementation** of independent tasks: where the plan's module table and Interfaces blocks define the boundaries, dispatch one implementer per module via `superpowers:dispatching-parallel-agents`; they return changed files, test results and concerns, and I integrate. **Fresh-context probes**, where the subagent is the subject or the audience: pressure-testing a skill's wording, or reading a module map cold to check it is legible without the conversation. **Read-only search fan-out.** Don't delegate what the main agent can finish in a handful of tool calls.
 - **Never to verify correctness.** A subagent is a copy of me and shares my blind spots, so it confirms rather than checks. Outside opinion comes from a different model via `dev-skills:external-review`, never another instance of the same one.
-- **Pressure-test a skill on the model that will read it.** `dev-skills:design-review` is invoked in the main session, so its tests run on the main model, not on a cheaper one picked for cost.
-- **Subagents may commit their own task. They never push, merge, tag, or touch the default branch.** One task, one commit, on the phase branch. Everything that reaches origin goes through the main agent, which keeps a single point of contact with the remote and one place that tracks overall status. `superpowers:subagent-driven-development` works as built under this rule: its review packages, ledger and crash recovery are all commit-range based.
+- **Pressure-test a skill on the model that will read it.** For example, design-review is invoked in the main session, so its tests run on the main model, not on a cheaper one picked for cost.
+- **Subagents may commit their own task. They never push, merge, tag, or touch the default branch.** One task, one commit, on the phase branch. Everything that reaches origin goes through the main agent, which keeps a single point of contact with the remote and one place that tracks overall status.
 - **Serialize subagents that share a branch**: run them one at a time, or give each its own worktree via `superpowers:dispatching-parallel-agents`.
 
 ### Secrets

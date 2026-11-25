@@ -40,6 +40,67 @@ rating hides which you are looking at. Both still get fixed.
 
 ---
 
+<a id="ki-07"></a>
+
+## KI-07 — a new target's staged copy can be read or replaced before it is published
+
+**Severity:** High
+**Likelihood:** Rare
+**Where:** [install-standards.sh](../install-standards.sh) — `os.O_CREAT | os.O_EXCL | os.O_WRONLY`
+
+### What happens
+
+The staged copy of a new target is created beside it, at the mode the target will have, so in a
+shared folder another user can read it while it is written, or after a failed publish until
+cleanup runs. Where another user can replace entries in that folder, the staged name can stop
+naming the file the installer wrote, and `ln` then publishes their file as the standards. A
+missing folder is now created under the caller's umask, which can make it such a folder. The
+kernel applies the folder's default ACL to the copy and to a new folder, but no test checks
+either, since macOS has no POSIX default ACLs.
+
+### Example scenario
+
+A target in a group-writable folder on Linux: the half-written `CLAUDE.md.new.<hex>` is readable
+by the group for the moment the write takes.
+
+### Notes for a fix
+
+Stage in a private folder on the same file system that inherits the parent's default ACL, or
+publish only from a folder other users cannot write. Add Linux tests comparing the target's and a
+new folder's ACL and mode with ones created directly in the same parent.
+
+**Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review passes 5 and 6, 2026-11-23.
+
+---
+
+<a id="ki-09"></a>
+
+## KI-09 — claude-setup's settings helpers run Python without isolation
+
+**Severity:** High
+**Likelihood:** Rare
+**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `exec python3 - "$list" "$settings"`
+
+### What happens
+
+`blocked-folders.sh`, `deny-plugin-connectors.sh` and step 2's quiet check start `python3`
+without `-I`, so Python puts the working folder on its import path. A `json.py` there runs with
+the setup process's access to the user's settings.
+
+### Example scenario
+
+`/claude-setup` runs from a checked-out repo that holds a `json.py`; the deny-rule merge imports
+it instead of the standard library.
+
+### Notes for a fix
+
+Use `python3 -I` at all three, as `install-standards.sh` already does, and test each with a
+planted module it really imports.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
+
+---
+
 <a id="ki-03"></a>
 
 ## KI-03 — the private-folder helper still reports "no folders are blocked" when it cannot know
@@ -70,6 +131,34 @@ note with the fix.
 
 ---
 
+<a id="ki-10"></a>
+
+## KI-10 — step 2c puts the private folders' paths into the transcript
+
+**Severity:** Medium
+**Likelihood:** Likely
+**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `print(f"added: {r}")`
+
+### What happens
+
+The helper prints every deny rule it adds or removes, each holding a private folder's absolute
+path, and step 2c tells the agent to relay that output. The folder names then reach the session
+transcript.
+
+### Example scenario
+
+A first setup with a non-empty list relays `Read(//Users/…/My Drive/<private folder>/**)` lines
+into the conversation.
+
+### Notes for a fix
+
+Report counts and the list's line numbers instead of the paths, and test stdout and stderr with a
+distinctive marker in a folder name.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
+
+---
+
 <a id="ki-05"></a>
 
 ## KI-05 — install-standards.sh has edge cases at the target and in file modes
@@ -83,52 +172,45 @@ note with the fix.
 If a folder, or a link to one, appears at the target or the backup name, `ln` and `mv` place
 the file inside it instead of failing. A change to the target's permissions alone passes both
 byte comparisons, and the mode is read once, so a tightened mode can be loosened by the rename.
-A new target is staged at 0644 whatever the caller's umask. The mode is read with `stat -f`
-first, which GNU `stat` misreads, so an update fails on Linux.
 
 ### Example scenario
 
-Under `umask 077` a new `~/.claude/CLAUDE.md` is created readable by others.
+A folder named `CLAUDE.md` appears in `~/.claude/` while the installer runs; the new file is
+placed inside it, and the real target is never written.
 
 ### Notes for a fix
 
-Refuse a folder at either name, copy and compare the mode at the last check, stage at the
-caller's umask, and read the mode with Python rather than `stat`.
+Refuse a folder at either name, and copy and compare the mode at the last check. (Staging at the
+caller's umask and reading the mode with Python shipped in 1.2.0.)
 
 **Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23.
 
 ---
 
-<a id="ki-07"></a>
+<a id="ki-11"></a>
 
-## KI-07 — a new target's staged copy can be read or replaced before it is published
+## KI-11 — the settings helpers can drop a change made while they run
 
 **Severity:** Medium
 **Likelihood:** Rare
-**Where:** [install-standards.sh](../install-standards.sh) — `os.O_CREAT | os.O_EXCL | os.O_WRONLY`
+**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`
 
 ### What happens
 
-The staged copy of a new target is created beside it, at the mode the target will have, so in a
-shared folder another user can read it while it is written, or after a failed publish until
-cleanup runs. Where another user can replace entries in that folder, the staged name can stop
-naming the file the installer wrote, and `ln` then publishes their file as the standards. A
-missing folder is now created under the caller's umask, which can make it such a folder. The
-kernel applies the folder's default ACL to the copy and to a new folder, but no test checks
-either, since macOS has no POSIX default ACLs.
+Both helpers read all of `settings.json`, change one part, and replace the whole file, so a change
+made in between is lost. `blocked-folders.sh` also records the rules it owns before the settings
+write; if that write fails, a retry treats the surviving old rule as the user's.
 
 ### Example scenario
 
-A target in a group-writable folder on Linux: the half-written `CLAUDE.md.new.<hex>` is readable
-by the group for the moment the write takes.
+The user adds a deny rule by hand while `/claude-setup` runs step 2c; the helper's write removes it.
 
 ### Notes for a fix
 
-Stage in a private folder on the same file system that inherits the parent's default ACL, or
-publish only from a folder other users cannot write. Add Linux tests comparing the target's and a
-new folder's ACL and mode with ones created directly in the same parent.
+Re-read and compare the file just before the replace, as `install-standards.sh` does, and write
+the ownership record only after the settings write succeeds.
 
-**Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review passes 5 and 6, 2026-11-23.
+**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
 
 ---
 

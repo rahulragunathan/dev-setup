@@ -17,9 +17,10 @@ Its write footprint is `~/.claude/`, the top-level `~/.claude.json`, and the `~/
 and it **merges** into existing config rather than clobbering it. See `REFERENCE.md` (next to
 this file) for the full rationale and troubleshooting.
 
-**Settings files are never printed.** `~/.claude/settings.json` can hold values under `env`, so
-every step that touches it loads and writes it inside one script, reports only the names of the
-keys it changed, and validates without printing a value.
+**Settings files are never printed.** `~/.claude/settings.json` and `~/.claude.json` can hold
+values under `env`, tokens and headers, so every step that touches either loads and writes it
+inside one script, reports only the names of the keys it changed, and validates without
+printing a value.
 
 ## When to use
 
