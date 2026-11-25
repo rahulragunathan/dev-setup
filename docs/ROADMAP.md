@@ -22,12 +22,13 @@ completion is deleted from both, with the record written into the CHANGELOG rele
 prepared, or `[Unreleased]` where none is. IDs are never reused. Nothing here looks backward —
 completed phases are CHANGELOG releases.
 
-**Last Updated**: 2026-11-23
+**Last Updated**: 2026-11-25
 
 ## Status
 
-The setup programme's next step is the deep cut of the standards (ENH-12), then Codex and
-Antigravity parity. The rest of the queue is small fixes to bootstrap and `claude-setup`.
+The setup programme's next steps are installing dev-skills from GitHub with a cloud setup
+script, then Codex and Antigravity parity. The rest of the queue is small fixes to bootstrap and
+`claude-setup`.
 
 ## Known Issues
 
@@ -48,7 +49,6 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 
 | ID | Enhancement | Priority | Effort |
 | ---- | ------------- | ---------- | -------- |
-| [ENH-12](ENHANCEMENTS.md#enh-12) | The deep cut: each rule stated once, as policy | High | ~1 day |
 | [ENH-14](ENHANCEMENTS.md#enh-14) | Make the leak tests fail when their nested setup fails | Low | ~1 hour |
 | [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config instead of skipping it | Low | ~1 hour |
 
