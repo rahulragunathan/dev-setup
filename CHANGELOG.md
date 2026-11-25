@@ -9,6 +9,30 @@ repo.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-23 — standards change report
+
+### Added
+
+- **`install-standards.sh` says what it did**: `created`, `adopted`, `updated (+A -R lines)`,
+  counting the block's lines and not its markers, or `already current`. When the block is
+  already current it writes nothing, not even the backup. `claude-setup` step 3 reports the word.
+- **`bootstrap.sh` installs `osv-scanner`**, which dev-skills 2.2.0's phase-end dependency scan
+  uses, and names one older than v2 with the upgrade command.
+
+### Fixed
+
+- **`install-standards.sh` keeps an edit made while it runs.** It reads the target once, works
+  from that snapshot, and refuses if the live file changed, on the `already current` path too and
+  again just before the rename; only an edit in that last instant can still be lost. An update
+  keeps the target's file mode, on Linux as on macOS. A new file is staged and published with
+  `ln`, so a failed write leaves nothing behind. It is created under the caller's umask, so it
+  gets the mode a new file would get there, and it is written through the descriptor that created
+  it, so a umask without owner write cannot stop it. A missing target folder is created under
+  the caller's umask too; the script's own working files are private. Its Python runs isolated
+  (`python3 -I`), so a module in the caller's folder is never imported.
+- Two ROADMAP titles now match their entries, which dev-skills 2.2.0's `roadmap.py check`
+  compares.
+
 ## [1.1.0] - 2026-11-20 — project-docs and September's rules
 
 ### Changed

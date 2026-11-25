@@ -11,7 +11,7 @@ Bootstrap a machine's Claude Code config with the user's preferred conventions:
 - The user's **complete global standards** in `~/.claude/CLAUDE.md` (shell/path rules that stop spurious permission prompts on cloud-synced "My Drive" paths, git conventions, and the TDD + phase-workflow development process), carried in a **managed block** so a re-run reconciles a stale file up to the current standard.
 - **The `dev-skills` plugin**, registered through a local marketplace pointing at its checkout under `Code/Plugins`.
 
-This skill lives in `dev-setup/claude-setup/`. `dev-setup/bootstrap.sh` runs first: it links `~/.claude/skills` to `Code/Skills`, links `Skills/claude-setup` to this folder, and installs markdownlint, `bats` and `gh`. The transcript backup is `claude-backup`'s, and runs separately.
+This skill lives in `dev-setup/claude-setup/`. `dev-setup/bootstrap.sh` runs first: it links `~/.claude/skills` to `Code/Skills`, links `Skills/claude-setup` to this folder, and installs markdownlint, `bats`, `gh` and `osv-scanner`. The transcript backup is `claude-backup`'s, and runs separately.
 
 Its write footprint is `~/.claude/`, the top-level `~/.claude.json`, and the `~/.claude/dev-skills` symlink. It does **not** touch `~/.zshrc` or any editor configuration. Idempotent — safe to re-run,
 and it **merges** into existing config rather than clobbering it. See `REFERENCE.md` (next to
@@ -168,6 +168,8 @@ shared by every tool, joined with `standards/claude.md`:
 CODE_ROOT="$(dirname -- "$(cd "$HOME/.claude/skills" && pwd -P)")"
 bash "$CODE_ROOT/dev-setup/install-standards.sh" "$CODE_ROOT/dev-setup/standards/core.md" "$CODE_ROOT/dev-setup/standards/claude.md"
 ```
+
+It prints what it did: `created`, `adopted`, `updated (+A -R lines)`, or `already current`, when it wrote nothing, not even the backup. Report that word to the user, with the counts for `updated`.
 
 The script does the rest, and it is what the tests cover. It matches whole marker lines only,
 refuses a file with more than one managed block or with unbalanced markers, refuses a symlinked

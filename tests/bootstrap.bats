@@ -19,7 +19,7 @@ setup() {
   ln -s "$(command -v python3)" "$T/bin/python3"
   # brew records what it was asked to install; every tool starts present.
   printf '#!/bin/sh\necho "$*" >> "%s"\n' "$T/brew.log" > "$T/bin/brew"
-  for tool in markdownlint-cli2 bats gh; do printf '#!/bin/sh\n' > "$T/bin/$tool"; done
+  for tool in markdownlint-cli2 bats gh osv-scanner; do printf '#!/bin/sh\n' > "$T/bin/$tool"; done
   chmod +x "$T/bin/"*
 }
 teardown() { rm -rf "$T"; }
@@ -56,6 +56,37 @@ boot() {
   [ "$status" -eq 0 ]
   [ "$(cat "$T/brew.log")" = "install markdownlint-cli2
 install gh" ]
+}
+
+@test "installs osv-scanner when it is missing, and nothing when it is present" {
+  # Fails if the dependency scan's scanner is not among the shared tools.
+  rm "$T/bin/osv-scanner"
+  boot
+  [ "$status" -eq 0 ] || false
+  [ "$(cat "$T/brew.log")" = "install osv-scanner" ] || false
+  printf '#!/bin/sh\n' > "$T/bin/osv-scanner"; chmod +x "$T/bin/osv-scanner"; : > "$T/brew.log"
+  boot
+  [ "$status" -eq 0 ] || false
+  [ ! -s "$T/brew.log" ] || false
+  [[ "$output" != *"older than v2"* ]]
+}
+
+@test "an osv-scanner missing after install is not called old" {
+  # Fails if a scanner not on PATH is reported as older than v2 (pass 2, Gemini c4 10).
+  rm "$T/bin/osv-scanner"
+  boot
+  [ "$status" -eq 0 ] || false
+  [[ "$output" != *"older than v2"* ]] || false
+  [[ "$output" == *"osv-scanner is not on PATH"* ]]
+}
+
+@test "an osv-scanner older than v2 is named, with the upgrade command" {
+  # Fails if a v1 scanner, which lacks `scan source`, passes setup silently (pass 1, Codex 27).
+  printf '#!/bin/sh\n[ "$1" = scan ] && { echo "unknown command" >&2; exit 1; }\nexit 0\n' > "$T/bin/osv-scanner"
+  chmod +x "$T/bin/osv-scanner"
+  boot
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"brew upgrade osv-scanner"* ]]
 }
 
 @test "a failed install stops the run with a non-zero status" {

@@ -31,10 +31,17 @@ else
   echo "CODEX_SKILLS_DIR not set — skipping Codex skill links"
 fi
 
-for pair in markdownlint-cli2:markdownlint-cli2 bats:bats-core gh:gh; do
+for pair in markdownlint-cli2:markdownlint-cli2 bats:bats-core gh:gh osv-scanner:osv-scanner; do
   command -v "${pair%%:*}" >/dev/null 2>&1 && continue
   brew install "${pair#*:}" || { echo "INSTALL FAILED: ${pair#*:}" >&2; exit 1; }
 done
+
+# dev-skills' dependency scan needs osv-scanner v2, which added `scan source`.
+if ! command -v osv-scanner >/dev/null 2>&1; then
+  echo "osv-scanner is not on PATH after install — check brew's output" >&2
+elif ! osv-scanner scan source --help >/dev/null 2>&1; then
+  echo "osv-scanner is older than v2 — run: brew upgrade osv-scanner" >&2
+fi
 
 [ -e "$HOME/.markdownlint.jsonc" ] || cp "$HERE/markdownlint.jsonc" "$HOME/.markdownlint.jsonc" || exit 1
 echo "bootstrap done — restart Claude Code and Codex, then run /claude-setup"
