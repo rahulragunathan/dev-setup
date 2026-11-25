@@ -10,7 +10,7 @@
 
 ### Development process
 
-- **`/simplify` runs at the refactor step when the change added or reshaped code**, while green, on the change just made: in a one-off edit as much as inside a phase. Skip it for tests-only, docs-only and one-line changes. Re-run the tests and confirm green afterwards, since it edits the working tree. **Simpler, not shorter**; `dev-skills:phase-workflow` §3 step 2 has the guardrail on what to reject.
+- **`/simplify` runs at the refactor step when the change added or reshaped code**, while green, on the change just made: in a one-off edit as much as inside a phase. Skip it for tests-only, docs-only and one-line changes. Re-run the tests and confirm green afterwards, since it edits the working tree. Inside a phase, `dev-skills:phase-workflow` also runs it once on the whole branch diff. **Simpler, not shorter**; `dev-skills:phase-workflow` §3 step 2 has the guardrail on what to reject.
 - **Present design and implementation plans in plan mode**, and ask for approval through its approve step, not as a chat message or a file link alone.
 
 ### Subagents

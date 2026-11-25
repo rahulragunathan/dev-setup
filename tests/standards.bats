@@ -38,10 +38,10 @@ print(re.sub(r"\s+", " ", body.split("\n\n", 1)[0]).strip())' "$1"
 }
 
 @test "the phase gate names no stash" {
-  # Fails if the phase-gate rule is gone, or if either file still argues it from stash.
-  grep -q 'phase gate' "$CORE" || false
-  grep -qi 'ready for review' "$CORE" || false
-  ! grep -qi 'stash' "$CORE" "$CLAUDE" || false
+  # Fails if the phase-gate rule is gone, or if it still argues from stash.
+  GATE="$(grep 'phase gate' "$CORE" || true)"
+  [[ "$GATE" == *"ready for review"* ]] || false
+  [[ "$GATE" != *"stash"* ]] || false
 }
 
 @test "the strong-model tier lists no code review" {
@@ -79,6 +79,7 @@ print(re.sub(r"\s+", " ", body.split("\n\n", 1)[0]).strip())' "$1"
   [ "$(grep -cxF '<!-- >>> global standards (managed by dev-setup) >>> -->' "$target")" -eq 1 ] || false
   [ "$(grep -cxF '<!-- <<< global standards <<< -->' "$target")" -eq 1 ] || false
   run bash "$REPO/install-standards.sh" "$CORE" "$CLAUDE" "$target"
+  [ "$status" -eq 0 ] || false
   [ "$output" = "already current" ] || false
   command -v markdownlint-cli2 >/dev/null || skip "markdownlint-cli2 not installed"
   run markdownlint-cli2 --config "$REPO/markdownlint.jsonc" "$target"

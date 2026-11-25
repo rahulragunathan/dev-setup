@@ -20,7 +20,10 @@ repo.
   settle. Rules a dev-skills skill states in full keep one line naming it; their procedure is
   gone: the merge-method detail, the phase gate's reflog and stash rationale, the `Red:` record
   and mutation procedure, and the drift-check detail. Rules that govern work outside a phase,
-  and every authorization, stay whole. The installed text drops from 2,962 words to 2,414.
+  and every authorization, stay whole. Also gone from the standards, to their owners: the
+  whole-branch `/simplify` pass (now a pointer to `phase-workflow`), the drift check beyond the
+  name check, and the detail of the docs' split by tense and the roadmap lifecycle.
+  `core.md` and `claude.md` drop from 2,962 words to about 2,450.
 - **Four contradictions are fixed.** Subagent work reaches origin through the main agent, with no
   "approved checkpoints"; the gate rule no longer argues from stash; the strong-model tier no
   longer lists code review, which subagents may not do; and the commit-trailer source rule is

@@ -157,7 +157,7 @@ it yet) and any `warning:` line.
   this machine.** Say so prominently here and again in step 6's report, with the list's path and
   format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
 - **Exit 1** means `settings.json` is not valid JSON, or has no usable `permissions.deny` list. The
-  file is untouched. Fix it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
+  file is untouched. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 
@@ -217,7 +217,7 @@ Then in Claude Code, using the **literal absolute path** (no quotes, no spaces, 
 
 Then delete the `~/.claude/localclaude-plugins` symlink once nothing names it.
 
-`enabledPlugins` is written to this machine's `settings.json` (not synced), so each machine enables independently.
+`enabledPlugins` is written to this machine's `settings.json` (not synced), so each machine enables independently. Check it without printing the file.
 
 ### 5. Tell the user to fully restart
 

@@ -26,8 +26,8 @@ completed phases are CHANGELOG releases.
 
 ## Status
 
-The setup programme's next steps are installing dev-skills from GitHub with a cloud setup
-script, then Codex and Antigravity parity. The rest of the queue is small fixes to bootstrap and
+The setup programme's next steps are ENH-15, installing dev-skills from GitHub with a cloud
+setup script, then Codex and Antigravity parity. The rest of the queue is small fixes to bootstrap and
 `claude-setup`.
 
 ## Known Issues
@@ -49,6 +49,7 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 
 | ID | Enhancement | Priority | Effort |
 | ---- | ------------- | ---------- | -------- |
+| [ENH-15](ENHANCEMENTS.md#enh-15) | Install dev-skills from GitHub, and give cloud sessions the standards | High | ~1 day |
 | [ENH-14](ENHANCEMENTS.md#enh-14) | Make the leak tests fail when their nested setup fails | Low | ~1 hour |
 | [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config instead of skipping it | Low | ~1 hour |
 

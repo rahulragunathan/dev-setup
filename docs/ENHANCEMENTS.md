@@ -4,6 +4,35 @@ Moved from localclaude at `7d7272d` when this skill got its own repo. IDs are un
 
 ---
 
+<a id="enh-15"></a>
+
+## ENH-15 — install dev-skills from GitHub, and give cloud sessions the standards
+
+**Priority:** High · **Effort:** ~1 day
+**Where:** [claude-setup/SKILL.md](../claude-setup/SKILL.md) — `### 4. Register the`
+
+### What it is
+
+`claude-setup` registers dev-skills as a local directory marketplace, which cloud sessions cannot
+see, and cloud sessions never load `~/.claude/CLAUDE.md`. Register the public
+`rahulragunathan/dev-skills` repository as a GitHub marketplace instead, with an update step;
+add a cloud-environment setup script that installs the standards; and print the Communication
+section for the claude.ai Instructions box.
+
+### Why it matters
+
+The user's standards and skills are missing from Claude Code on the web and in cloud sessions.
+
+### Notes for the work
+
+Programme step 6a. The user's GitHub connector reaches dev-setup from cloud sessions; confirm the
+setup script runs with the same access before relying on it. Auto-update is off for third-party
+marketplaces, so the update step runs from `claude-setup`.
+
+**Source:** the user, 2026-11-24.
+
+---
+
 <a id="enh-14"></a>
 
 ## ENH-14 — make the leak tests fail when their nested setup fails
