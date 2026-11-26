@@ -13,6 +13,7 @@ are their own repos under `Code/Skills/`.
 | `install-standards.sh` | Joins the core with one tool file and installs them as a marked block |
 | `claude-setup/` | The `/claude-setup` skill: Claude Code's settings, plugins, private-folder rules and standards |
 | `markdownlint.jsonc` | The lint config `bootstrap.sh` writes to `~/.markdownlint.jsonc` when none exists |
+| `AGENTS.md` | Notes for agents working here, and the decisions taken and not taken |
 
 ## New machine
 
@@ -43,28 +44,8 @@ lists that the CLI accepts. Nothing breaks; the CLI is the gate.
 
 ## Tests
 
-`bats tests/ claude-setup/tests/` runs every test against a fake home directory and a fake `Code` tree, with `brew`
-faked. They never touch the real machine.
-
-## Decisions taken and not taken
-
-**The standards live here, not in a setup skill.** Every tool installs them through one
-`install-standards.sh`, so no setup skill owns them. As real Markdown files they are also covered
-by the lint gate, which a block quoted inside a skill was not.
-
-**A straight split, not September's deep cut.** The 2026-09 plan cut the standards to about 575
-words and moved the procedures into the dev-skills skills. Those skills change only later, so
-cutting now would drop rules no skill holds yet. Every rule was kept and sorted into the core or
-a tool file.
-
-**claude-setup lives here, not in its own repo.** It was the only setup skill that installs the
-standards, so it moved beside them. Its history up to v3.1.0 stays in the archived
-`claude-setup` repo.
-
-**No `development-standards` skill.** Proposed for the `## Development process` and
-`### Subagents` sections, which are the largest in the standards block. Rejected: what remains
-after the procedures move out is almost entirely prohibitions, and a prohibition only works
-while it is resident — a skill you have to invoke cannot stop you doing something you did not
-know was forbidden. The procedures that could move already have owners (`phase-workflow`,
-`design-review`, `external-review`), so a new skill would be a third home for material that
-has two.
+`bats tests/ claude-setup/tests/` runs every test. `tests/bootstrap.bats` uses a fake home
+directory, a fake `Code` tree and a fake `brew`. The installer and claude-setup tests work in
+temporary folders, most with a fake home. None of them touches the real machine.
+`tests/standards.bats` reads the real standards files, installs them into a temporary folder, and
+lints the result when `markdownlint-cli2` is installed.

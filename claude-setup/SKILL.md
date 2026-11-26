@@ -17,6 +17,11 @@ Its write footprint is `~/.claude/`, the top-level `~/.claude.json`, and the `~/
 and it **merges** into existing config rather than clobbering it. See `REFERENCE.md` (next to
 this file) for the full rationale and troubleshooting.
 
+**Settings files are never printed.** `~/.claude/settings.json` and `~/.claude.json` can hold
+values under `env`, tokens and headers, so every step that touches either loads and writes it
+inside one script, reports only the names of the keys it changed, and validates without
+printing a value.
+
 ## When to use
 
 - Setting up Claude Code on a new computer.
@@ -31,7 +36,7 @@ this file) for the full rationale and troubleshooting.
 
 ### 2. Merge `~/.claude/settings.json` permissions
 
-**Merge in place if the file exists, without printing it** (it can hold values under `env`): load and write it inside one script, and show only the keys you change. Preserve `model`, `enabledPlugins`, `effortLevel`, prior `allow`/`deny`, etc. Ensure `permissions.allow` is the **union** (deduplicated) of its current entries and the list below, likewise `permissions.deny`. If the file doesn't exist, create it with a `permissions` block and the settings the rules below name.
+**Merge in place if the file exists, without printing it** (see the opening). Preserve `model`, `enabledPlugins`, `effortLevel`, prior `allow`/`deny`, etc. Ensure `permissions.allow` is the **union** (deduplicated) of its current entries and the list below, likewise `permissions.deny`. If the file doesn't exist, create it with a `permissions` block and the settings the rules below name.
 
 `permissions.allow` must include:
 
@@ -98,13 +103,13 @@ Rules that matter:
   there. Several plugins declare the same service and Claude Code shows only one copy, so it denies
   every plugin's copy. The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`.
   Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected.
-- **Validate after writing**, without printing the file, which can hold values from `env`: `python3 -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
+- **Validate after writing**, without printing the file: `python3 -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
 
 Every enabled plugin's skill descriptions sit in **every** session's context (skill bodies load on invoke, but routing = the in-context description), so unused plugins are a permanent token tax. Normalize this machine to the canonical defaults; per-machine overrides are legitimate — the user can flip any back on for a work session (`/plugin` → enable → full Cmd+Q restart).
 
-**Canonical default-OFF list** — for each of these *present* in `settings.json` → `enabledPlugins`, set its value to `false` (merge: never touch plugins not installed on this machine, never remove keys, never clobber other settings; validate with the quiet check from step 2 (`json.load`, then `valid`) after):
+**Canonical default-OFF list** — for each of these *present* in `settings.json` → `enabledPlugins` (edited without printing the file), set its value to `false` (merge: never touch plugins not installed on this machine, never remove keys, never clobber other settings; validate with the quiet check from step 2 (`json.load`, then `valid`) after):
 
 | Plugin | Re-enable when |
 | --- | --- |
@@ -153,7 +158,7 @@ it yet) and any `warning:` line.
   this machine.** Say so prominently here and again in step 6's report, with the list's path and
   format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
 - **Exit 1** means `settings.json` is not valid JSON, or has no usable `permissions.deny` list. The
-  file is untouched. Fix it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
+  file is untouched. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 
@@ -213,7 +218,7 @@ Then in Claude Code, using the **literal absolute path** (no quotes, no spaces, 
 
 Then delete the `~/.claude/localclaude-plugins` symlink once nothing names it.
 
-`enabledPlugins` is written to this machine's `settings.json` (not synced), so each machine enables independently.
+`enabledPlugins` is written to this machine's `settings.json` (not synced), so each machine enables independently. Check it without printing the file.
 
 ### 5. Tell the user to fully restart
 

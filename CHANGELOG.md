@@ -9,6 +9,45 @@ repo.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-25 — the deep cut
+
+### Changed
+
+- **Each standards rule is stated once, by its owner (ENH-12).** `standards/core.md` opens with
+  a covering line: where a rule names a skill, load it when the rule applies; if it is not
+  available, the rule as written still holds, the agent says once that the skill is missing,
+  doesn't rebuild its procedure from memory, and asks before any action the text does not
+  settle. Rules that govern work outside a phase, and every authorization, stay whole. Procedure
+  a dev-skills skill states in full is gone from the standards, leaving a one-line pointer where
+  the rule must hold without the skill: the merge-method detail, the phase gate's reflog and
+  stash rationale, the `Red:` record and mutation procedure, the whole-branch `/simplify` pass,
+  the drift check's phase-end detail, the cost grading of abstractions and the roadmap
+  lifecycle's detail. `core.md` and `claude.md` drop from 2,962 words to about 2,600.
+- **Four contradictions are fixed.** Subagent work reaches origin through the main agent, with no
+  "approved checkpoints"; the gate rule no longer argues from stash; the strong-model tier no
+  longer lists code review, which subagents may not do; and where the commit trailer's model name
+  comes from is stated once, in the core, with only the form and the settings-alias pitfall in
+  `claude.md`.
+- **Smaller corrections.** Inside a phase, a new branch is published only once the current
+  phase's record is committed on it. A PR pushed, clean and ready is what the phase gate produces,
+  not what it requires: phase-workflow's retrospective and reviews come first, and an agent
+  without the skill asks before any sign-off hand-off. The before-hand-off doc duty covers every
+  doc, comment and diagram label the change made wrong, wherever it sits. A branch that fixes a
+  known issue carries its ID in its name. `/simplify` states its
+  guardrail inline instead of pointing to a section of phase-workflow. The `AGENTS.md` rule says
+  which files make Claude Code skip `AGENTS.md` under its default setting, and that a `CLAUDE.md` importing it goes beside it.
+- **"Decisions taken and not taken" moves to a new `AGENTS.md`.** README keeps setup and usage,
+  and ROADMAP points to each.
+- **`claude-setup` states once, in its opening, that settings files are never printed**, naming
+  `~/.claude.json` as well as `settings.json`; steps 2, 2b, 2c and 4 keep a short reminder.
+- **`docs/KNOWN_ISSUES.md` states its scale note once**, as the dev-skills 2.2.2 template does.
+  KI-05 drops the two halves 1.2.0 fixed and is rated High, as is KI-07.
+
+### Added
+
+- **`tests/standards.bats`** pins the covering line, each fixed contradiction on the rule it
+  guards, the `AGENTS.md` lookup, the KI branch name, a clean install of the real standards files and their lint.
+
 ## [1.2.0] - 2026-11-23 — standards change report
 
 ### Added

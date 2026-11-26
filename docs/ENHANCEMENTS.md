@@ -4,39 +4,66 @@ Moved from localclaude at `7d7272d` when this skill got its own repo. IDs are un
 
 ---
 
-<a id="enh-12"></a>
+<a id="enh-15"></a>
 
-## ENH-12 — the deep cut: each rule stated once, as policy
+## ENH-15 — install dev-skills from GitHub, and give cloud sessions the standards
 
 **Priority:** High · **Effort:** ~1 day
-**Where:** [core.md](../standards/core.md) — `One fact, one place, and docs split by tense`, [claude.md](../standards/claude.md) — `Three uses, and only three`
+**Where:** [claude-setup/SKILL.md](../claude-setup/SKILL.md) — `### 4. Register the`
 
 ### What it is
 
-The standards restate rules the dev-skills skills own (branch publication, sign-off, the PR
-gate, release numbering, the roadmap lifecycle, `/simplify`), state some twice within the
-installed file (the trailer model, the doc sweep, secrets on a command line), and explain git
-and shell behaviour instead of stating policy. The README keeps "Decisions taken and not taken",
-one of them stale. `claude.md` lists "code review" as strong-model subagent work while its own
-subagent rule forbids verification by subagent, says origin is reached only "at my approved
-checkpoints" though phase tasks push as they go, and the gate rationale still mentions stash. Later
-review passes added three more: the red-evidence line names one of the three mutation triggers
-`phase-workflow` uses; `docs/KNOWN_ISSUES.md` (from the template) states its scale note twice and
-repeats ROADMAP's lifecycle rule; and `claude-setup` restates why settings are never printed, and
-how, in several steps. The 1.1.0 CHANGELOG line on `Red:` lines omits the mutation alternative,
-and the duplicated scale note comes from the `KNOWN_ISSUES` template in dev-skills'
-`project-docs`, so the template needs the same fix.
+`claude-setup` registers dev-skills as a local directory marketplace, which cloud sessions cannot
+see, and cloud sessions never load `~/.claude/CLAUDE.md`. Register the public
+`rahulragunathan/dev-skills` repository as a GitHub marketplace instead, with an update step;
+add a cloud-environment setup script that installs the standards; and print the Communication
+section for the claude.ai Instructions box.
 
 ### Why it matters
 
-A rule in two places drifts, and the reviewers of PR #5 found the drift in both directions.
+The user's standards and skills are missing from Claude Code on the web and in cloud sessions.
 
 ### Notes for the work
 
-The programme's next step. Keep each rule in one owner, state it as policy, move the decisions
-to a project instructions file, and leave the standards the user's standing authorizations.
+Programme step 6a. The user's GitHub connector reaches dev-setup from cloud sessions; confirm the
+setup script runs with the same access before relying on it. Auto-update is off for third-party
+marketplaces, so the update step runs from `claude-setup`.
 
-**Source:** gpt-6.2-astra:high, gemini-4-argon-high — external review of dev-setup PR #5, passes 1, 3 and 4, 2026-11-22.
+**Source:** the user, 2026-11-24.
+
+---
+
+<a id="enh-16"></a>
+
+## ENH-16 — close the last gaps in the standards and bootstrap tests
+
+**Priority:** Low · **Effort:** ~1 hour
+**Where:** [standards.bats](../tests/standards.bats) — `the AGENTS.md rule says when Claude Code skips it`
+
+### What it is
+
+Four gaps the final review pass found, each in a test rather than in the rule it guards:
+
+- The `AGENTS.md` test checks the file list and the lookup scope apart, so it passes if "sits in
+  the working directory" is inverted to "cannot be found in the working directory".
+- No test guards the hand-off rule, so dropping "fix the comments in the files you touched" or
+  "wherever it sits" from `standards/core.md` stays green.
+- No bootstrap test fails if `setup()` again runs its `chmod` through the `python3` link to the
+  host interpreter.
+- The phase gate test's header comment still says "a first or a revised commit", not the PR head
+  for its first sign-off.
+
+### Why it matters
+
+A later edit could weaken one of these rules, or reintroduce the `chmod`, with the suite green.
+
+### Notes for the work
+
+Match the file list and "sits in the working directory or a folder above it" as one phrase. Add a
+hand-off rule test that pins both duties. For the `chmod`, put a disposable `python3` with mode
+`0700` first on `PATH`, set umask `022`, run `setup()`, and check the mode is unchanged.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — external review of dev-setup PR #7, pass 5, 2026-11-26.
 
 ---
 
