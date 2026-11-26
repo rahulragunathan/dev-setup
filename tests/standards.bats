@@ -117,6 +117,14 @@ rule() {
   [[ "$R" == *'A branch that fixes a known issue carries its ID in its name: `bugfix/ki-nn-<slug>`'* ]] || false
 }
 
+@test "shell scripts keep Python in a module" {
+  # Fails if core loses the rule that logic longer than a couple of lines goes in a Python module
+  # run with python3 -I, not inline in a shell script.
+  R="$(rule 'Keep Python out of shell scripts' "$CORE")" || false
+  [[ "$R" == *"longer than a couple of lines goes in a Python module"* ]] || false
+  [[ "$R" == *'`python3 -I`'* ]] || false
+}
+
 @test "the real sources install cleanly" {
   # Fails if the installer refuses the real files, writes an unbalanced block, installs
   # anything but core and the Claude file joined by one blank line, or is not idempotent on

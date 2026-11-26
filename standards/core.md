@@ -49,6 +49,7 @@ whose authority, prerequisites or completion this text does not settle.
 - **New projects keep their instructions in `AGENTS.md`**, which Codex and Antigravity read. Under its default setting, Claude Code reads it too, unless a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` sits in the working directory or a folder above it; `~/.claude/CLAUDE.md` does not count. Add a `CLAUDE.md` only where a tool needs one: put it beside `AGENTS.md` and make it import it (`@AGENTS.md`) rather than repeat it.
 - **A bulk edit to a structured file is verified against that structure, not against the match count.** A regex written for one table column matches every column of the same shape; an append leaves a sorted list unsorted; a block move that strips whitespace can turn a line into a heading. After any multi-site edit, re-read what it touched (the column, the ordering, the blank lines) before moving on. Lint catches formatting, not meaning.
 - Comments say *why*, not *what*. Don't narrate self-evident code.
+- **Keep Python out of shell scripts.** Logic longer than a couple of lines goes in a Python module beside the script, which runs it with `python3 -I`; a heredoc or a long `-c` hides it from linters, tests and review.
 
 ### Secrets
 
