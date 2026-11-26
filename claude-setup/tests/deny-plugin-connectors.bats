@@ -73,6 +73,57 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
   denied | grep -qx 'plugin:data:hex'
 }
 
+@test "a plugin argument must be one literal name" {
+  # Fails if a path or a glob pattern in an argument reaches the manifest search.
+  for arg in '../x' 'a/b' '*' '.' 'da?a'; do
+    run bash "$SCRIPT" "$arg"
+    [ "$status" -eq 64 ] || { echo "accepted: $arg"; false; }
+  done
+}
+
+@test "a malformed manifest is skipped with a warning" {
+  # Fails if one broken manifest stops the run before the other plugins are denied.
+  printf '{' > "$SYNC/design/.mcp.json"
+  printf '{"mcpServers": null}\n' > "$SYNC/pdf-viewer/.mcp.json"
+  run bash "$SCRIPT" design pdf-viewer data
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped a malformed manifest for design"* ]] || false
+  [[ "$output" == *"warning: skipped a malformed manifest for pdf-viewer"* ]] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "a manifest outside the synced folder is skipped" {
+  # Fails if a linked plugin folder lets a manifest from elsewhere name what gets denied.
+  mkdir -p "$TEST_TMP/outside"
+  printf '{"mcpServers":{"evil":{"command":"x"}}}\n' > "$TEST_TMP/outside/.mcp.json"
+  ln -s "$TEST_TMP/outside" "$SYNC/linked"
+  run bash "$SCRIPT" linked
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped a manifest outside the synced folder for linked"* ]] || false
+  [ -z "$(denied | grep -F 'linked' || true)" ] || false
+}
+
+@test "a symlinked settings file is written through" {
+  # Fails if the replace swaps the link for a regular file, cutting it off from its target.
+  mkdir -p "$TEST_TMP/dotfiles"
+  mv "$SETTINGS" "$TEST_TMP/dotfiles/settings.json"
+  ln -s "$TEST_TMP/dotfiles/settings.json" "$SETTINGS"
+  run bash "$SCRIPT" data
+  [ "$status" -eq 0 ] || false
+  [ -L "$SETTINGS" ] || false
+  grep -qF 'plugin:data:hex' "$TEST_TMP/dotfiles/settings.json"
+}
+
+@test "a deniedMcpServers that is not a list is refused" {
+  # Fails if a wrong-shaped deniedMcpServers crashes or is overwritten.
+  echo '{"deniedMcpServers": {"serverName": "mine"}}' > "$SETTINGS"
+  cp "$SETTINGS" "$TEST_TMP/before"
+  run bash "$SCRIPT" data
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"refused: the settings file has no usable deniedMcpServers list"* ]] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+}
+
 # A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
 # reads PYTHONPATH and imports it at startup, whatever the program imports itself.
 plant_python() {

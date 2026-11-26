@@ -161,7 +161,7 @@ J
   [ ! -e "$DRIVE/Not Synced Yet" ]
   run_script
   [ "$status" -eq 0 ]
-  [[ "$output" == *"missing folder: $DRIVE/Not Synced Yet"* ]] || false
+  [[ "$output" == *"missing folder: list line 3"* ]] || false
   has_rule "Read(/$DRIVE/Not Synced Yet/**)"
 }
 
@@ -177,8 +177,8 @@ J
   printf '%s\n' "Private A" "~/Private" "$DRIVE/Private B" > "$LIST"
   run_script
   [ "$status" -eq 0 ]
-  [[ "$output" == *"warning: skipped, not an absolute path: Private A"* ]] || false
-  [[ "$output" == *"warning: skipped, not an absolute path: ~/Private"* ]] || false
+  [[ "$output" == *"warning: skipped list line 1, not an absolute path"* ]] || false
+  [[ "$output" == *"warning: skipped list line 2, not an absolute path"* ]] || false
   [ "$(deny_rules | sort)" = "$(printf '%s\n' "Edit(/$DRIVE/Private B/**)" "Read(/$DRIVE/Private B/**)" | sort)" ]
 }
 
@@ -190,6 +190,123 @@ J
   run_script
   [ "$status" -eq 0 ]
   [[ "$output" == *"warning: no record of the rules this script wrote"* ]] || false
+}
+
+# --- no private paths in the output (KI-10) and input checks -------------------------------------
+
+MARK=ZQ7-PRIVATE
+
+@test "no output names a listed folder" {
+  # Fails if any added, missing, skipped, pattern-character or removed line prints a folder's
+  # path (KI-10).
+  mkdir -p "$DRIVE/A $MARK"
+  printf '# private\n\n%s\n%s\n%s\n%s\n' "$DRIVE/A $MARK" "$DRIVE/Missing $MARK" "rel $MARK" \
+    "$DRIVE/Star*$MARK" > "$LIST"
+  grep -q "$MARK" "$LIST"
+  echo '{}' > "$SETTINGS"
+  run_script
+  [ "$status" -eq 0 ] || false
+  first="$output"
+  [[ "$first" == *"added:"* && "$first" == *"missing folder:"* && "$first" == *"skipped"* ]] || false
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  run_script
+  [[ "$output" == *"removed:"* ]] || false
+  [[ "$first$output" != *"$MARK"* ]] || false
+}
+
+@test "no message names the settings file or the ownership record" {
+  # Fails if an error or warning prints the settings or record path, here under a marked folder.
+  dir="$DRIVE/Config $MARK"; mkdir -p "$dir"
+  printf '{' > "$dir/settings.json"
+  run bash "$SCRIPT" --settings "$dir/settings.json"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"not valid JSON"* ]] || false
+  [[ "$output" != *"$MARK"* ]] || false
+  echo '{}' > "$dir/settings.json"
+  bash "$SCRIPT" --settings "$dir/settings.json" >/dev/null
+  rm "$dir/blocked-folders.rules"
+  run bash "$SCRIPT" --settings "$dir/settings.json"
+  [[ "$output" == *"warning: no record"* ]] || false
+  [[ "$output" != *"$MARK"* ]] || false
+}
+
+@test "added and removed are counted by list line" {
+  # Fails if added rules are not grouped by the file line of their folder, counting comments and
+  # blank lines, or removed rules are not one count.
+  printf '# private\n\n%s\n%s\n' "$DRIVE/Private A" "$DRIVE/Private B" > "$LIST"
+  echo '{}' > "$SETTINGS"
+  run_script
+  [[ "$output" == *"added: 2 rules (list line 3)"* ]] || false
+  [[ "$output" == *"added: 2 rules (list line 4)"* ]] || false
+  printf '# private\n\n%s\n' "$DRIVE/Private A" > "$LIST"
+  run_script
+  [[ "$output" == *"removed: 2 rules no longer listed"* ]] || false
+}
+
+@test "a path with a pattern character is not blocked and is named by line" {
+  # Fails if a folder name holding * becomes a rule, which would match other folders too.
+  mkdir -p "$DRIVE/Star*Dir"
+  printf '%s\n%s\n' "$DRIVE/Private A" "$DRIVE/Star*Dir" > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: list line 2 not blocked: its path holds a pattern character"* ]] || false
+  [ -z "$(deny_rules | grep -F 'Star' || true)" ] || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a folder path is normalised" {
+  # Fails if . or .. segments or a doubled slash reach the rule.
+  printf '%s\n' "$DRIVE//Private A/./sub/.." > "$LIST"
+  run_script
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a symlinked settings file is written through" {
+  # Fails if the replace swaps the link for a regular file, cutting it off from its target.
+  mkdir -p "$TEST_TMP/dotfiles"
+  echo '{}' > "$TEST_TMP/dotfiles/settings.json"
+  ln -s "$TEST_TMP/dotfiles/settings.json" "$SETTINGS"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [ -L "$SETTINGS" ] || false
+  grep -qF "Read(/$DRIVE/Private A/**)" "$TEST_TMP/dotfiles/settings.json"
+}
+
+@test "a settings target that is not a regular file is refused" {
+  # Fails if a directory at the settings path is written into or replaced.
+  mkdir "$SETTINGS"
+  run_script
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"error: the settings file is not a regular file; nothing changed"* ]] || false
+  [ -d "$SETTINGS" ]
+}
+
+@test "a record line that is not a managed rule is refused" {
+  # Fails if a substituted record makes the script remove a rule it never wrote.
+  echo '{"permissions": {"deny": ["Bash(rm:*)"]}}' > "$SETTINGS"
+  printf 'Bash(rm:*)\n' > "$STATE"
+  cp "$SETTINGS" "$TEST_TMP/before"
+  run_script
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"error: the ownership record holds a line this script never writes; nothing changed"* ]] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+}
+
+@test "the list, settings and record must differ" {
+  # Fails if the settings path may be the list itself, so the writes overwrite the list.
+  cp "$LIST" "$TEST_TMP/list-before"
+  run bash "$SCRIPT" --settings "$LIST"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"must be three different files"* ]] || false
+  cmp "$TEST_TMP/list-before" "$LIST"
+}
+
+@test "a deny entry that is not a string is kept as the user's" {
+  # Fails if a JSON object in the deny list crashes the run or is dropped.
+  echo '{"permissions": {"deny": [{"odd": 1}]}}' > "$SETTINGS"
+  run_script
+  [ "$status" -eq 0 ] || false
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["permissions"]["deny"]; sys.exit(0 if {"odd": 1} in d else 1)' "$SETTINGS"
 }
 
 # A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I

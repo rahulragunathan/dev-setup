@@ -151,8 +151,10 @@ bash "$HOME/.claude/skills/claude-setup/blocked-folders.sh"
 
 The script gives each listed folder a `Read` and an `Edit` deny rule, and on a rerun replaces only
 the rules it wrote before, which it records in `~/.claude/blocked-folders.rules`. Report its output
-to the user, including any `missing folder:` line (still blocked, since Drive may not have synced
-it yet) and any `warning:` line.
+to the user as it is, including any `missing folder:` line (still blocked, since Drive may not
+have synced it yet) and any `warning:` line. The output names a folder by its line in the list,
+never by its path. **Never open the list** to say which folder a line means: the user can look it
+up, and its paths must stay out of the transcript.
 
 - **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
   this machine.** Say so prominently here and again in step 6's report, with the list's path and

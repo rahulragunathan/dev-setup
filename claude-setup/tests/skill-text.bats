@@ -46,3 +46,11 @@ plant_python() {
   [ ! -e "$TEST_TMP/HIJACKED" ] || false
   [ "$out" = valid ] || false
 }
+
+@test "step 2c forbids opening the list" {
+  # Fails if step 2c stops telling the agent never to open the list to resolve a line number,
+  # which would put the private folders' paths into the transcript (KI-10).
+  section="$(awk '/^### 2c\./{on=1; next} /^### /{on=0} on' "$SKILL")"
+  [ -n "$section" ] || false
+  [[ "$section" == *"Never open the list"* ]] || false
+}

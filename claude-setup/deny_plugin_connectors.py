@@ -1,52 +1,120 @@
 """Deny the MCP servers of claude.ai-synced plugins in settings.json.
 
-Run by deny-plugin-connectors.sh as `python3 deny_plugin_connectors.py SETTINGS SYNCED PLUGIN...`;
-see that script for the exit codes.
+Run by deny-plugin-connectors.sh as
+`python3 -I deny_plugin_connectors.py SETTINGS SYNCED PLUGIN...`; see that script for the exit
+codes.
 """
-import glob, json, os, sys, tempfile
+import contextlib
+import glob
+import json
+import os
+import re
+import sys
+import tempfile
+
+# A plugin name is one literal path component: no separator, no glob syntax, not . or ..,
+# since it must start with a letter or digit.
+PLUGIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+class Refused(Exception):
+    """Stop the run with an exit code and a message; the caller prints it."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
 
 
 def checkpoint(stage):
     """A named point in a run. Does nothing; a test harness replaces it to act at that point."""
 
 
-def main(argv):
-    settings, synced, plugins = argv[0], argv[1], argv[2:]
+def read_settings(settings_path):
     try:
-        with open(settings) as f:
+        with open(settings_path, encoding="utf-8") as f:
             data = json.load(f)
-        if not isinstance(data, dict):
-            raise ValueError("not an object")
-    except (OSError, ValueError) as e:
-        print(f"refused: {settings} is not valid JSON ({e}); fix it and rerun", file=sys.stderr)
-        sys.exit(1)
+    except (OSError, ValueError):
+        raise Refused(1, "refused: the settings file is missing or not valid JSON; fix it and rerun")
+    if not isinstance(data, dict):
+        raise Refused(1, "refused: the settings file is not a JSON object; fix it and rerun")
+    if not isinstance(data.setdefault("deniedMcpServers", []), list):
+        raise Refused(1, "refused: the settings file has no usable deniedMcpServers list; fix it "
+                         "and rerun")
+    return data
 
-    denied = data.setdefault("deniedMcpServers", [])
+
+def servers_of(synced, plugin):
+    """The server names a plugin's synced manifests declare, and any warnings about them."""
+    root = os.path.realpath(synced)
+    # Synced folders are named <plugin> or <plugin>~<revision>, under one folder per account.
+    files = (glob.glob(os.path.join(glob.escape(synced), "*", plugin, ".mcp.json"))
+             + glob.glob(os.path.join(glob.escape(synced), "*", plugin + "~*", ".mcp.json")))
+    names, warnings = [], []
+    for path in sorted(files):
+        if os.path.commonpath([root, os.path.realpath(path)]) != root:
+            warnings.append(f"warning: skipped a manifest outside the synced folder for {plugin}")
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                servers = json.load(f).get("mcpServers")
+            if not isinstance(servers, dict):
+                raise ValueError("no mcpServers object")
+        except (OSError, ValueError, AttributeError):
+            warnings.append(f"warning: skipped a malformed manifest for {plugin}")
+            continue
+        names.extend(sorted(servers))
+    return files, names, warnings
+
+
+def run(settings_path, synced, plugins):
+    for plugin in plugins:
+        if not PLUGIN_NAME.fullmatch(plugin):
+            raise Refused(64, "usage: deny-plugin-connectors.sh <plugin>... (each a plain plugin "
+                              "name)")
+    # Resolved once, so a linked settings file is written through instead of replaced by a file.
+    settings_path = os.path.realpath(settings_path)
+    data = read_settings(settings_path)
+    denied = data["deniedMcpServers"]
     added = 0
     for plugin in plugins:
-        # Synced folders are named <plugin> or <plugin>~<revision>, under one folder per account.
-        files = (glob.glob(os.path.join(synced, "*", plugin, ".mcp.json"))
-                 + glob.glob(os.path.join(synced, "*", plugin + "~*", ".mcp.json")))
+        files, names, warnings = servers_of(synced, plugin)
+        for line in warnings:
+            print(line)
         if not files:
             print(f"not synced here: {plugin}")
             continue
-        for path in files:
-            with open(path) as f:
-                servers = json.load(f)
-            for name in sorted(servers.get("mcpServers", {})):
-                entry = {"serverName": f"plugin:{plugin}:{name}"}
-                if entry not in denied:
-                    denied.append(entry)
-                    added += 1
+        for name in names:
+            entry = {"serverName": f"plugin:{plugin}:{name}"}
+            if entry not in denied:
+                denied.append(entry)
+                added += 1
 
     if added:
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(settings), prefix=".settings.")
-        with os.fdopen(fd, "w") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
-        os.replace(tmp, settings)
+        directory = os.path.dirname(settings_path) or "."
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+                f.write("\n")
+            os.replace(tmp, settings_path)
+        except BaseException:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(tmp)
+            raise
     print(f"ok: {added} connectors added to deniedMcpServers, {len(denied)} in all")
     return 0
+
+
+def main(argv):
+    try:
+        return run(argv[0], argv[1], argv[2:])
+    except Refused as refusal:
+        print(refusal, file=sys.stderr)
+        return refusal.code
+    except OSError as e:
+        print(f"refused: a file operation failed ({e.strerror}); nothing more was changed",
+              file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
