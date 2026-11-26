@@ -20,5 +20,6 @@ set -euo pipefail
 
 config="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 # The script's own folder, through the links bootstrap makes, so the module beside it is found.
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# CDPATH is cleared: on a relative invocation it would send cd to another folder.
+here="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 exec python3 -I "$here/deny_plugin_connectors.py" "$config/settings.json" "$config/plugins/synced" "$@"

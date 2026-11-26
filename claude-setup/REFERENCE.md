@@ -66,8 +66,9 @@ approval" instead. Re-run this check after a major Claude Code update.
 - **Cowork and the desktop app.** How path-scoped deny rules behave there is not documented, so
   assume they do not apply.
 - **The Google Drive connector**, which reads Drive through its own API. It stays on by choice.
-- **A folder whose path holds a pattern character** (`*`, `?`, `[`, `]`, `{`, `}` or `\`). Its rule
-  would match other paths too, so the helper writes none and warns with the folder's list line.
+- **A folder whose path holds a pattern character** (`*`, `?`, `[`, `]`, `{`, `}` or `\`), a
+  control character or a `..` segment. Its rule would match other paths, or a `..` through a link
+  could name another folder, so the helper writes none and warns with the folder's list line.
 
 They stop an agent stumbling into a folder. They are not a security boundary; the sandbox is, and
 it is not used here.

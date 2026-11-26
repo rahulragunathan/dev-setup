@@ -212,29 +212,56 @@ Exercise each of the three Python calls on its own, each with a planted module i
 
 <a id="ki-12"></a>
 
-## KI-12 — the settings helpers trust every writer to the config folder
+## KI-12 — the settings helpers trust every writer to the folders they use
 
 **Severity:** Low
 **Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `"blocked-folders.rules")`
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def sidecar_paths(settings_path):`
 
 ### What happens
 
-The helpers resolve paths by name each time they open a file in `~/.claude`. Another local user,
-or a process that can write to that folder, can swap a file or folder between two of those
-opens, so a read and the write that follows can land on different files. Separately, one
-`blocked-folders.rules` serves every settings file in a folder, so a run with `--settings`
-pointed at another file in `~/.claude` shares the record of the default one.
+The helpers resolve paths by name each time they open a file. A process that can write to
+`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
+can swap a file or a link between two of those opens, so a check and the open that follows can
+see different files. Two config folders whose `settings.json` links into one folder also take
+different locks, so one run's stale-temp sweep there can delete the other's live temp file.
 
 ### Example scenario
 
-A test run with `--settings ~/.claude/other.json` records rule R; a later run against the default
-settings file then treats a hand-written R there as the script's own and removes it.
+A process that can write to `plugins/synced` relinks a plugin folder between the containment
+check and the manifest's open, so a manifest from elsewhere names what gets denied.
 
 ### Notes for a fix
 
-Open the config folder once and work relative to its descriptor (`dir_fd`), refusing a folder
-others can write to; name the record after the settings file it serves, keeping today's name for
-`settings.json`.
+Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
+can write to, and take the lock in the folder the settings file lives in.
 
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 plan review, 2026-11-26.
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 plan review and phase review pass 1, 2026-11-26.
+
+---
+
+<a id="ki-13"></a>
+
+## KI-13 — the settings helpers drop a settings file's ACL and extended attributes
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(directory, data, mode):`
+
+### What happens
+
+Both helpers write a new file and rename it over `settings.json`. They copy its permission bits,
+but not an ACL or extended attributes, and they read the mode when they read the file, so a mode
+change made while they run is undone.
+
+### Example scenario
+
+The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
+file that has only the mode bits.
+
+### Notes for a fix
+
+Copy ACLs and extended attributes onto the staged file, and include the mode in the final
+compare.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 1, 2026-11-26.

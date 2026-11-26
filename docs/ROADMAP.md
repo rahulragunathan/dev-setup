@@ -22,7 +22,7 @@ completion is deleted from both, with the record written into the CHANGELOG rele
 prepared, or `[Unreleased]` where none is. IDs are never reused. Nothing here looks backward —
 completed phases are CHANGELOG releases.
 
-**Last Updated**: 2026-11-25
+**Last Updated**: 2026-11-26
 
 ## Status
 
@@ -43,7 +43,8 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 | [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |
 | [KI-08](KNOWN_ISSUES.md#ki-08) | The Python isolation test misses the --adopt path | Rare | Low |
-| [KI-12](KNOWN_ISSUES.md#ki-12) | The settings helpers trust every writer to the config folder | Rare | Low |
+| [KI-12](KNOWN_ISSUES.md#ki-12) | The settings helpers trust every writer to the folders they use | Rare | Low |
+| [KI-13](KNOWN_ISSUES.md#ki-13) | The settings helpers drop a settings file's ACL and extended attributes | Rare | Low |
 
 ## Enhancements
 

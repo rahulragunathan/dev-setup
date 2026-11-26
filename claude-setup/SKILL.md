@@ -105,7 +105,7 @@ Rules that matter:
   Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected. Exit 3
   means another program changed `settings.json` on each of three tries; nothing changed, so rerun
   the command.
-- **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
+- **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")))' 2>/dev/null && echo valid || echo invalid`. It reads the folder the helpers write to, and prints no path when the file is broken. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
 
@@ -152,7 +152,8 @@ bash "$HOME/.claude/skills/claude-setup/blocked-folders.sh"
 ```
 
 The script gives each listed folder a `Read` and an `Edit` deny rule, and on a rerun replaces only
-the rules it wrote before, which it records in `~/.claude/blocked-folders.rules`. Report its output
+the rules it wrote before, which it records in `~/.claude/blocked-folders.rules` (under
+`CLAUDE_CONFIG_DIR` when that is set). Report its output
 to the user as it is, including any `missing folder:` line (still blocked, since Drive may not
 have synced it yet) and any `warning:` line. The output names a folder by its line in the list,
 never by its path. **Never open the list** to say which folder a line means: the user can look it
@@ -161,17 +162,23 @@ up, and its paths must stay out of the transcript.
 - **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
   this machine.** Say so prominently here and again in step 6's report, with the list's path and
   format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
-- **Exit 1** changes nothing. The message says which of these it is:
-  - `settings.json` is not valid JSON, has no usable `permissions.deny` list, or is not a regular
-    file. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then
-    `valid`), and rerun.
-  - The list or the ownership record is unusable: not UTF-8, or a record line the script never
-    writes. Tell the user; do not open either file.
-  - The list, settings and record name the same file, or a file operation failed. Tell the user.
+- **Exit 1.** The message says which of these it is:
+  - `settings.json` is not valid JSON, holds JSON the script cannot rewrite unchanged (a repeated
+    key, a number out of range), has no usable `permissions.deny` list, or is not a regular file.
+    Nothing changed. Fix it without printing it, validate with the quiet check from step 2, and
+    rerun.
+  - The list or a file beside `settings.json` is unusable: not UTF-8, or not a regular file.
+    Nothing changed. Tell the user; do not open either file.
+  - The list and the files beside `settings.json` name the same file, or a file operation failed.
+    Tell the user.
+  - `the settings file was updated, but the ownership record could not be written`. The rules are
+    in place; rerun the step to settle the record.
 - **Exit 3** means another program changed `settings.json` on each of three tries. Nothing
   changed; rerun the step.
 - **`warning: an earlier run was interrupted`** means a past run stopped mid-write. The script
-  has settled the record and lost no rule of the user's; report the line as it is.
+  has settled the record, giving up any claim it cannot prove, so no rule of the user's is lost; a
+  rule it gave up stays until the user removes it. Report the line as it is, and the same for
+  `warning: the ownership record holds N lines this script never writes`.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 

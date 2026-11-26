@@ -7,7 +7,7 @@ Each STAGE=ACTION pair acts every time the module reaches that checkpoint stage:
     run:FILE   execute the Python file FILE, with `call` set to how many times this stage has
                been reached (1 on the first), so the file can act once or every time
     stop       end the process at once, as a crash would (exit 9, no clean-up)
-    wait:FILE  block until FILE exists
+    wait:FILE  block until FILE exists, for at most a minute (then exit 8)
 
 Every stage the module reaches, acted on or not, is appended as one line to $TEST_TMP/calls.
 This file is test-only: the shipped helpers never import it and never read the environment.
@@ -17,6 +17,9 @@ import os
 import runpy
 import sys
 import time
+
+# Importing the module under test must not leave __pycache__ in the checkout.
+sys.dont_write_bytecode = True
 
 
 def parse(args):
@@ -50,7 +53,10 @@ def main():
             sys.stdout.flush()
             os._exit(9)
         elif action.startswith("wait:"):
+            deadline = time.monotonic() + 60
             while not os.path.exists(action[5:]):
+                if time.monotonic() > deadline:
+                    os._exit(8)
                 time.sleep(0.05)
 
     module.checkpoint = checkpoint

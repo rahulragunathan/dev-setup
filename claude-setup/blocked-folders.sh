@@ -12,24 +12,28 @@
 #
 # The work is in blocked_folders.py beside this script. Beside settings.json it keeps
 # blocked-folders.rules (the rules it owns), blocked-folders.pending (only while a write is in
-# progress) and blocked-folders.lock. If settings.json changes while it runs, it starts again from
-# the new content, up to three times. Its output names a folder by its list line, never its path.
+# progress) and blocked-folders.lock; another settings file gets its own set, named after it. If
+# settings.json changes while it runs, it starts again from the new content, up to three times.
+# Its output names a folder by its list line, never its path.
 #
-# Exit 0 done; 1 the settings file or the record is unusable (nothing changed); 2 no list;
-# 3 the settings file kept changing (nothing changed, rerun); 64 usage.
+# Exit 0 done; 1 an input is unusable (nothing changed), or the settings were written but the
+# record was not (rerun); 2 no list; 3 the settings file kept changing (nothing changed, rerun);
+# 64 usage.
 
 set -euo pipefail
 
 list="${XDG_CONFIG_HOME:-$HOME/.config}/dev-setup/blocked-folders"
 settings="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+usage() { echo "usage: blocked-folders.sh [--list FILE] [--settings FILE]" >&2; exit 64; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --list) list="${2:?--list needs a file}"; shift 2 ;;
-    --settings) settings="${2:?--settings needs a file}"; shift 2 ;;
-    *) echo "usage: blocked-folders.sh [--list FILE] [--settings FILE]" >&2; exit 64 ;;
+    --list) [ -n "${2:-}" ] || usage; list="$2"; shift 2 ;;
+    --settings) [ -n "${2:-}" ] || usage; settings="$2"; shift 2 ;;
+    *) usage ;;
   esac
 done
 
 # The script's own folder, through the links bootstrap makes, so the module beside it is found.
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# CDPATH is cleared: on a relative invocation it would send cd to another folder.
+here="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 exec python3 -I "$here/blocked_folders.py" "$list" "$settings"

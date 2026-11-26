@@ -5,8 +5,10 @@ Run by deny-plugin-connectors.sh as
 codes.
 """
 import contextlib
+import fcntl
 import glob
 import json
+import math
 import os
 import re
 import stat
@@ -18,6 +20,10 @@ import tempfile
 PLUGIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # A settings file that keeps changing is left alone after this many tries.
 ATTEMPTS = 3
+# Temp files are named so a sweep can tell them from anything else in the folder.
+TEMP_PREFIX = ".deny-plugin-connectors.tmp-"
+TEMP_SUFFIX = ".partial"
+TEMP_NAME = re.compile(re.escape(TEMP_PREFIX) + r"[A-Za-z0-9_]+" + re.escape(TEMP_SUFFIX))
 
 
 class Refused(Exception):
@@ -32,20 +38,60 @@ def checkpoint(stage):
     """A named point in a run. Does nothing; a test harness replaces it to act at that point."""
 
 
-def read_settings(settings_path):
-    """Return (bytes, parsed settings); refuses a missing, invalid or wrong-shaped file."""
+def strict_json(data):
+    """Parse JSON that this script can write back unchanged; raise ValueError otherwise.
+
+    blocked_folders.py holds a copy of this parser; a fix to one belongs in both.
+    """
+
+    def no_duplicates(pairs):
+        keys = [k for k, _ in pairs]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate key")
+        return dict(pairs)
+
+    def finite(text):
+        number = float(text)
+        if not math.isfinite(number):
+            raise ValueError("number out of range")
+        return number
+
+    def no_constant(name):
+        raise ValueError(f"{name} is not JSON")
+
     try:
-        with open(settings_path, "rb") as f:
-            snapshot = f.read()
-        data = json.loads(snapshot.decode("utf-8"))
+        return json.loads(data.decode("utf-8"), object_pairs_hook=no_duplicates,
+                          parse_float=finite, parse_constant=no_constant)
+    except RecursionError:
+        raise ValueError("too deep")
+
+
+def read_regular(path):
+    """The file's bytes. Refuses anything not a regular file first, so a FIFO never blocks."""
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def read_settings(settings_path):
+    """Return (bytes, parsed settings, mode); refuses a missing, invalid or wrong-shaped file."""
+    if os.path.lexists(settings_path) and not os.path.isfile(settings_path):
+        raise Refused(1, "refused: the settings file is not a regular file; fix it and rerun")
+    try:
+        snapshot = read_regular(settings_path)
+        # Permission bits only: a replacement never inherits setuid, setgid or sticky bits.
+        mode = stat.S_IMODE(os.stat(settings_path).st_mode) & 0o777
+        data = strict_json(snapshot)
     except (OSError, ValueError):
-        raise Refused(1, "refused: the settings file is missing or not valid JSON; fix it and rerun")
+        raise Refused(1, "refused: the settings file is missing, not valid JSON, or holds JSON this "
+                         "script cannot rewrite unchanged; fix it and rerun")
     if not isinstance(data, dict):
         raise Refused(1, "refused: the settings file is not a JSON object; fix it and rerun")
     if not isinstance(data.setdefault("deniedMcpServers", []), list):
         raise Refused(1, "refused: the settings file has no usable deniedMcpServers list; fix it "
                          "and rerun")
-    return snapshot, data
+    return snapshot, data, mode
 
 
 def current_bytes(path):
@@ -69,8 +115,7 @@ def servers_of(synced, plugin):
             warnings.append(f"warning: skipped a manifest outside the synced folder for {plugin}")
             continue
         try:
-            with open(path, encoding="utf-8") as f:
-                servers = json.load(f).get("mcpServers")
+            servers = strict_json(read_regular(path)).get("mcpServers")
             if not isinstance(servers, dict):
                 raise ValueError("no mcpServers object")
         except (OSError, ValueError, AttributeError):
@@ -80,12 +125,24 @@ def servers_of(synced, plugin):
     return files, names, warnings
 
 
-def publish(settings_path, snapshot, data):
+def sweep_stale_temps(directory):
+    """Delete temp files a stopped run left; they hold a copy of the settings.
+
+    Only this script makes files with that name, and the caller holds the lock.
+    """
+    for name in os.listdir(directory):
+        if TEMP_NAME.fullmatch(name):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(os.path.join(directory, name))
+
+
+def publish(settings_path, snapshot, data, mode):
     """Replace the settings file with data if it still holds snapshot. Returns False if it changed."""
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(settings_path) or ".", prefix=".settings.")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(settings_path) or ".", prefix=TEMP_PREFIX,
+                               suffix=TEMP_SUFFIX)
     try:
         # mkstemp makes the file 0600; the replacement keeps the mode of the file it replaces.
-        os.fchmod(fd, stat.S_IMODE(os.stat(settings_path).st_mode))
+        os.fchmod(fd, mode)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         checkpoint("before-compare")
@@ -99,12 +156,14 @@ def publish(settings_path, snapshot, data):
 
 
 def run(settings_path, synced, plugins):
-    for plugin in plugins:
+    for position, plugin in enumerate(plugins, start=1):
         if not PLUGIN_NAME.fullmatch(plugin):
-            raise Refused(64, f"usage: deny-plugin-connectors.sh <plugin>... (not a plain plugin "
-                              f"name: {plugin})")
+            # The argument is not echoed: it may be a path.
+            raise Refused(64, "usage: deny-plugin-connectors.sh <plugin>... (argument "
+                              f"{position} is not a plain plugin name)")
     # Resolved once, so a linked settings file is written through instead of replaced by a file.
     settings_path = os.path.realpath(settings_path)
+    directory = os.path.dirname(settings_path) or "."
     # The manifests are read once and reported once; only the settings file can change mid-run.
     entries = []
     for plugin in plugins:
@@ -118,17 +177,23 @@ def run(settings_path, synced, plugins):
             if entry not in entries:
                 entries.append(entry)
 
-    for _ in range(ATTEMPTS):
-        snapshot, data = read_settings(settings_path)
-        denied = data["deniedMcpServers"]
-        new = [e for e in entries if e not in denied]
-        if not new:
-            break
-        denied.extend(new)
-        if publish(settings_path, snapshot, (json.dumps(data, indent=2) + "\n").encode("utf-8")):
-            break
-    else:
-        raise Refused(3, "refused: the settings file changed while running; nothing changed, rerun")
+    # The lock binds only runs of this script, so its sweep never deletes a live run's temp file.
+    with open(os.path.join(directory, "deny-plugin-connectors.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        sweep_stale_temps(directory)
+        for _ in range(ATTEMPTS):
+            snapshot, data, mode = read_settings(settings_path)
+            denied = data["deniedMcpServers"]
+            new = [e for e in entries if e not in denied]
+            if not new:
+                break
+            denied.extend(new)
+            text = json.dumps(data, indent=2, allow_nan=False) + "\n"
+            if publish(settings_path, snapshot, text.encode("utf-8"), mode):
+                break
+        else:
+            raise Refused(3, "refused: the settings file changed while running; nothing changed, "
+                             "rerun")
     print(f"ok: {len(new)} connectors added to deniedMcpServers, {len(denied)} in all")
     return 0
 

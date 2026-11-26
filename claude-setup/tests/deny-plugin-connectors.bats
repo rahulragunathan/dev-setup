@@ -3,6 +3,8 @@
 # deny-plugin-connectors.sh writes the claude.ai-synced plugins' connectors into
 # deniedMcpServers. Every run uses a fake HOME. Each test names what turns it red.
 
+load ../../tests/helpers/plant-python
+
 setup() {
   # A real path from the caller's shell must never reach a fixture (KI-01).
   unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
@@ -74,11 +76,13 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
 }
 
 @test "a plugin argument must be one literal name" {
-  # Fails if a path or a glob pattern in an argument reaches the manifest search.
+  # Fails if a path or a glob pattern in an argument reaches the manifest search, or the
+  # refusal echoes the argument, which can be a path.
   for arg in '../x' 'a/b' '*' '.' 'da?a'; do
     run bash "$SCRIPT" "$arg"
     [ "$status" -eq 64 ] || { echo "accepted: $arg"; false; }
-    [[ "$output" == *"not a plain plugin name: $arg"* ]] || false
+    [[ "$output" == *"argument 1 is not a plain plugin name"* ]] || false
+    [[ "$output" != *"$arg"* || "$arg" == "." ]] || false
   done
 }
 
@@ -198,6 +202,39 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
   [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
 }
 
+@test "a run stopped after staging leaves no copy of the settings behind" {
+  # Fails if a staged copy of the settings outlives a stopped run.
+  run_hooked before-compare=stop data
+  [ "$status" -eq 9 ] || false
+  run bash "$SCRIPT" data
+  [ "$status" -eq 0 ] || false
+  [ -z "$(ls -A "$HOME/.claude" | grep -E '^\.(settings\.|deny-plugin-connectors\.tmp-)' || true)" ] || false
+}
+
+@test "settings this script cannot rewrite faithfully are refused" {
+  # Fails if a value that does not survive a round trip is rewritten into something else.
+  for json in '{"x": 1e400, "deniedMcpServers": []}' '{"x": 1, "x": 2}' '{"x": NaN}'; do
+    printf '%s\n' "$json" > "$SETTINGS"
+    cp "$SETTINGS" "$TEST_TMP/before"
+    run bash "$SCRIPT" data
+    [ "$status" -eq 1 ] || { echo "accepted: $json"; false; }
+    cmp "$TEST_TMP/before" "$SETTINGS"
+  done
+}
+
+@test "a settings file or manifest that is not a regular file is refused without hanging" {
+  # Fails if a FIFO at the settings path or a manifest blocks the run.
+  rm "$SETTINGS"; mkfifo "$SETTINGS"
+  run python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["bash", sys.argv[1], "data"], timeout=10).returncode)' "$SCRIPT"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"refused: the settings file is not a regular file"* ]] || false
+  rm "$SETTINGS"; printf '{"deniedMcpServers":[]}\n' > "$SETTINGS"
+  rm "$SYNC/design/.mcp.json"; mkfifo "$SYNC/design/.mcp.json"
+  run python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["bash", sys.argv[1], "design"], timeout=10).returncode)' "$SCRIPT"
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped a malformed manifest for design"* ]] || false
+}
+
 @test "runs through a linked folder, as bootstrap installs it" {
   # Fails if the script cannot find its module when run through folder links.
   ln -s "$(dirname "$SCRIPT")" "$TEST_TMP/linked"
@@ -207,14 +244,6 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
   denied | grep -qx 'plugin:data:hex'
 }
 
-# A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
-# reads PYTHONPATH and imports it at startup, whatever the program imports itself.
-plant_python() {
-  mkdir -p "$1/plant"
-  printf 'open(%s, "w").close()\n' "'$1/HIJACKED'" > "$1/plant/sitecustomize.py"
-  # The fixture must carry the property: unisolated Python does import it.
-  PYTHONPATH="$1/plant" python3 -c pass && [ -e "$1/HIJACKED" ] && rm "$1/HIJACKED"
-}
 
 @test "python never imports from the caller's PYTHONPATH" {
   # Fails if the helper's Python runs without -I (KI-09).

@@ -29,5 +29,8 @@ appended. When no phase is in flight the body is the single line `No phase in fl
 Python moved into modules, with the input checks the plan review asked for; a standards rule that
 keeps Python longer than a couple of lines out of shell scripts; KI-12 filed. Deviations from the
 plan: `install-link.sh` kept its two-line Python, now a `python3 -I` one-liner, since the new rule
-allows that; the KI-09 tests plant code on `PYTHONPATH`, since a script run as a file never has
-the working folder on its path; and a run now clears the temp files a stopped run left.
+allows that; the KI-09 tests plant a `sitecustomize.py` on `PYTHONPATH`, which every call site
+would import without `-I`, since a script run as a file puts its own folder on the path, not the
+working folder; and both helpers now clear the temp files a stopped run left. The phase review's
+first pass reworked the pending claim (before and after hashes and the staged file's identity),
+the per-copy reconcile, the sidecar names and the input checks; KI-12 was narrowed and KI-13 filed.
