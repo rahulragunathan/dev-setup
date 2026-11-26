@@ -36,5 +36,5 @@ not the working folder.
 recovery branches, record headers, a staging folder) each found new rare edge cases, and a
 redesign to add-only was tried and reversed at the user's request. The user then chose to cut back
 to the code before the loop (`cf99702`) less the pending claim: the settings are written before the
-record, and the known limit is KI-15. KI-12 to KI-14 were filed, all Low until the triage change
+record, and the known limit is KI-15. KI-12 to KI-15 were filed, all Low until the triage change
 re-rates them. The final pass on the whole phase pilots that triage.

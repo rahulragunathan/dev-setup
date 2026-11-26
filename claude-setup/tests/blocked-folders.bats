@@ -415,10 +415,9 @@ interrupted_run() {
 }
 
 @test "a stop between the two writes leaves the new rules in place" {
-  # Fails if a run that stopped after its settings write, before its record write, leaves anything
-  # a later run uses to remove the rules it added: a rule the record never named is never removed.
+  # Fails if a run that stopped after its settings write, before its record write, has its new
+  # rules removed later: a rule the record never named is never removed.
   interrupted_run after-settings
-  [ ! -e "$HOME/.claude/blocked-folders.pending" ] || false
   : > "$LIST"
   run_script
   [ "$status" -eq 0 ] || false
@@ -427,8 +426,8 @@ interrupted_run() {
 }
 
 @test "an interrupted run followed by a hand edit keeps the new rules" {
-  # Fails if recovery adopts a claim made for settings bytes that have since changed: the new
-  # rules may now be the user's, so they must stay.
+  # Fails if a hand edit after a stopped run lets a later run remove the stopped run's new rules,
+  # which the record never named.
   interrupted_run after-settings
   python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["permissions"]["deny"].append("Bash(later:*)"); json.dump(s, open(p,"w"))' "$SETTINGS"
   : > "$LIST"
@@ -546,6 +545,33 @@ interrupted_run() {
   run bash -c 'cd "$1" && CDPATH="$2" bash claude-setup/blocked-folders.sh' _ \
     "$(dirname "$(dirname "$SCRIPT")")" "$TEST_TMP/cdp"
   [ "$status" -eq 0 ] || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a settings file holding non-ASCII text, with nothing to change, is left alone" {
+  # Fails if the no-op is judged by bytes, so a file whose formatting differs from the script's
+  # own (here raw UTF-8 that json.dumps would escape) is rewritten on every run.
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  echo '{}' > "$SETTINGS"
+  bash "$SCRIPT" >/dev/null
+  python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["note"]="café"; open(p,"w").write(json.dumps(s, ensure_ascii=False))' "$SETTINGS"
+  grep -q 'café' "$SETTINGS"
+  cp "$SETTINGS" "$TEST_TMP/before"
+  inode="$(ls -i "$SETTINGS" | awk '{print $1}')"
+  run_script
+  [ "$status" -eq 0 ] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+  [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
+}
+
+@test "a record write that fails after the settings landed says so" {
+  # Fails if a failure after the settings rename is reported as an ordinary file error, which step
+  # 2c reads as nothing changed.
+  echo '{}' > "$SETTINGS"
+  printf 'import os\nos.makedirs("%s/x", exist_ok=True)\n' "$STATE" > "$TEST_TMP/block.py"
+  run_hooked after-settings=run:"$TEST_TMP/block.py"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"error: the settings file was updated, but the ownership record could not be written; rerun"* ]] || false
   has_rule "Read(/$DRIVE/Private A/**)"
 }
 

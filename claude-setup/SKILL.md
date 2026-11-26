@@ -161,17 +161,17 @@ up, and its paths must stay out of the transcript.
 - **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
   this machine.** Say so prominently here and again in step 6's report, with the list's path and
   format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
-- **Exit 1** changes nothing. The message says which of these it is:
+- **Exit 1.** The message says which of these it is; all but the last change nothing:
   - `settings.json` is not valid JSON, has no usable `permissions.deny` list, or is not a regular
     file. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then
     `valid`), and rerun.
   - The list or the ownership record is unusable: not UTF-8, or a record line the script never
     writes. Tell the user; do not open either file.
   - The list, settings and record name the same file, or a file operation failed. Tell the user.
+  - `the settings file was updated, but the ownership record could not be written`. The rules are
+    in place but unrecorded, so a later run will not remove them; rerun the step.
 - **Exit 3** means another program changed `settings.json` on each of three tries. Nothing
   changed; rerun the step.
-- **`warning: an earlier run was interrupted`** means a past run stopped mid-write. The script
-  has settled the record and lost no rule of the user's; report the line as it is.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 

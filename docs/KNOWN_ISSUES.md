@@ -113,8 +113,8 @@ caller's umask and reading the mode with Python shipped in 1.2.0.)
 
 For a missing list, `blocked-folders.sh` exits before reading settings and says no folders
 are blocked, and step 2c repeats it, while step 6 now says earlier rules are kept; on a fresh
-machine there are none. For an empty list it says the same, though every rule earlier runs added
-is still in place, since the script no longer removes rules.
+machine there are none. For an empty list it says the same, though the user's own deny rules
+survive the reconcile.
 
 ### Example scenario
 
@@ -198,7 +198,9 @@ The helpers resolve paths by name each time they open a file. A process that can
 `~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
 can swap a file or a link between two of those opens, so a check and the open that follows can
 see different files: the helper can then write to a different target and report success. A
-settings link pointed at another profile mid-run is the ordinary case of this.
+settings link pointed at another profile mid-run is the ordinary case of this. An editor that saves
+by unlinking and recreating `settings.json` can also land between `deny-plugin-connectors`' read
+and its `stat`, which ends the run with exit 1 instead of a retry.
 
 ### Example scenario
 

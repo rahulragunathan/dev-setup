@@ -191,7 +191,11 @@ def publish(target, snapshot, data, state_path, record):
             return False
         os.replace(tmp, target)
         checkpoint("after-settings")
-        write_atomically(state_path, record)
+        try:
+            write_atomically(state_path, record)
+        except OSError:
+            raise Refused(1, "error: the settings file was updated, but the ownership record could "
+                             "not be written; rerun")
         return True
     finally:
         discard(tmp)
@@ -249,15 +253,15 @@ def run(list_path, settings_path):
             snapshot, settings = read_settings(target)
             deny = list(settings["permissions"]["deny"])
             new_deny, managed_now = reconcile(deny, known, wanted)
-            settings["permissions"]["deny"] = new_deny
-            data = (json.dumps(settings, indent=2) + "\n").encode("utf-8")
             record = "".join(r + "\n" for r in managed_now)
-            if data == snapshot:
-                # The settings file already says this, so nothing is written over it, and a
-                # busy file never blocks a run with nothing to change.
+            if new_deny == deny and snapshot is not None:
+                # The rules are already right, so nothing is written over the settings, whatever
+                # their formatting, and a busy file never blocks a run with nothing to change.
                 if managed_before is None or set(managed_now) != managed_before:
                     write_atomically(state_path, record)
                 break
+            settings["permissions"]["deny"] = new_deny
+            data = (json.dumps(settings, indent=2) + "\n").encode("utf-8")
             if publish(target, snapshot, data, state_path, record):
                 break
         else:
