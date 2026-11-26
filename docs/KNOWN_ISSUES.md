@@ -46,7 +46,7 @@ rating hides which you are looking at. Both still get fixed.
 
 **Severity:** Critical
 **Likelihood:** Rare
-**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`
+**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`; [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `write_atomically(settings_path`
 
 ### What happens
 

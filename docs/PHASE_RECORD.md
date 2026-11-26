@@ -31,4 +31,9 @@ and the 1.3.0 release docs, with ENH-12 closed. Deviations from the design: the 
 about 2,600 words against the revised 1,600–2,000 estimate, because more rules stayed whole after
 the plan review and the phase review; the code review filed ENH-15 (step 6a), and pass 1 of the
 phase review filed KI-09, KI-10, KI-11 and UNK-06; pass 2 settled UNK-06 from Anthropic's
-docs and rated KI-11 Critical and KI-05 High.
+docs and rated KI-11 Critical and KI-05 High. Pass 3's nine findings were fixed before pass 4.
+
+**This repo's own exposure to the `AGENTS.md` rule**, checked 2026-11-26: no `CLAUDE.md`,
+`.claude/CLAUDE.md` or `CLAUDE.local.md` sits in the worktree, the Drive checkout or any folder
+above either. The only match is the user file `~/.claude/CLAUDE.md`, which does not count, so
+Claude Code reads this repo's `AGENTS.md` and no importer is needed.

@@ -46,37 +46,47 @@ rule() {
 }
 
 @test "the phase gate names no stash" {
-  # Fails if the gate rule loses its pushed, clean or ready condition, stops making
-  # phase-workflow's checks a prerequisite and asking when it is missing, or argues from stash.
-  R="$(rule 'phase gate' "$CORE")" || false
+  # Fails if the gate rule loses its pushed, clean or ready result, stops putting
+  # phase-workflow's retrospective and reviews first, narrows the missing-skill ask to fewer
+  # than every sign-off hand-off (a PR opened ready, one marked ready, a first or a revised
+  # commit), or argues from stash; or if the edit-after-sign-off rule stops sending the new
+  # commit through the reviews.
+  R="$(rule 'The phase gate is a PR' "$CORE")" || false
   [[ "$R" == *"pushed"* ]] || false
   [[ "$R" == *"clean"* ]] || false
   [[ "$R" == *"ready for review"* ]] || false
   [[ "$R" != *"stash"* ]] || false
-  [[ "$R" == *"dev-skills:phase-workflow"* ]] || false
-  [[ "$R" == *"ask"* ]] || false
+  [[ "$R" == *"dev-skills:phase-workflow"*"retrospective and reviews come first"* ]] || false
+  [[ "$R" == *"Without that skill, ask me before any sign-off hand-off"* ]] || false
+  [[ "$R" == *"opening a phase PR as ready"* ]] || false
+  [[ "$R" == *"marking one ready"* ]] || false
+  [[ "$R" == *"a phase's first commit or a revised one"* ]] || false
   ! grep -qi 'stash' "$CORE" || false
+  E="$(rule 'Any edit while waiting for sign-off' "$CORE")" || false
+  [[ "$E" == *"invalidates the approval"* ]] || false
+  [[ "$E" == *"phase gate's reviews"* ]] || false
 }
 
 @test "the strong-model tier lists no code review" {
-  # Fails if the tiering rule is gone, or if it sends code review to a subagent, which the
-  # subagent rule forbids.
+  # Fails if the tiering rule is gone, or if it or any line naming a model sends code review to
+  # a subagent, which the subagent rule forbids.
   R="$(rule 'Haiku for read-only' "$CLAUDE")" || false
   [[ "$R" == *"Sonnet"* ]] || false
   [[ "$R" == *"strong model"* ]] || false
   [[ "$R" != *"code review"* ]] || false
-  ! grep -i 'strong model' "$CLAUDE" | grep -qi 'code review' || false
+  # A separate line that sends code review to a named model is the same contradiction.
+  ! grep -iE 'strong model|opus|sonnet|haiku' "$CLAUDE" | grep -qi 'code review' || false
 }
 
 @test "the trailer source rule lives in core only" {
-  # Fails if core loses the rule (the model that wrote the commit, as the tool states it, or
-  # ask), or if claude.md states where the name comes from a second time.
+  # Fails if core loses the rule (the model that wrote the commit, taken from what the tool
+  # states and never from recall, or ask), or if claude.md states the source a second time.
   R="$(rule 'Co-Authored-By' "$CORE")" || false
   [[ "$R" == *"the model that wrote that commit"* ]] || false
   [[ "$R" == *"does not state it, ask"* ]] || false
-  [[ "$R" == *"own recall"* ]] || false
+  [[ "$R" == *"Take the name from what the tool states, never from your own recall"* ]] || false
   rule 'Co-Authored-By' "$CLAUDE" >/dev/null || false
-  ! grep -qiE 'does not state it, ask|comes from the harness|harness states|own recall' "$CLAUDE" || false
+  ! grep -qiE 'does not state it, ask|comes from the harness|harness states|own recall|what the tool states' "$CLAUDE" || false
 }
 
 @test "the Red: procedure lives in phase-workflow" {
@@ -84,13 +94,30 @@ rule() {
   # evidence for every test a phase adds or changes, or keeps the Red: procedure itself.
   R="$(rule 'failure condition before you write it' "$CORE")" || false
   [[ "$R" == *"dev-skills:phase-workflow"* ]] || false
-  [[ "$R" == *"red evidence"* ]] || false
-  ! grep -q 'Red:' "$CORE" || false
+  [[ "$R" == *"Every test a phase adds or materially changes needs red evidence"* ]] || false
+  ! grep -qiE '(^|[^a-z])red:' "$CORE" || false
+}
+
+@test "the AGENTS.md rule says when Claude Code skips it" {
+  # Fails if the rule stops naming the three files that make Claude Code skip AGENTS.md, the
+  # working-directory lookup, the importer beside AGENTS.md, or the exemption for the user file.
+  R="$(rule 'keep their instructions in `AGENTS.md`' "$CORE")" || false
+  [[ "$R" == *'`CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`'* ]] || false
+  [[ "$R" == *"in the working directory or a folder above it"* ]] || false
+  [[ "$R" == *'beside `AGENTS.md`'*'`@AGENTS.md`'* ]] || false
+  [[ "$R" == *'`~/.claude/CLAUDE.md` does not count'* ]] || false
+}
+
+@test "a known issue's ID goes in its branch name" {
+  # Fails if the roadmap rule stops putting a KI ID in the name of the branch that fixes it.
+  R="$(rule 'only when I ask for them' "$CORE")" || false
+  [[ "$R" == *'`bugfix/KI-nn-<slug>`'* ]] || false
 }
 
 @test "the real sources install cleanly" {
-  # Fails if the installer refuses the real files, writes an unbalanced block, drops the
-  # covering line from the installed text, or is not idempotent on them.
+  # Fails if the installer refuses the real files, writes an unbalanced block, installs
+  # anything but core and the Claude file joined by one blank line, or is not idempotent on
+  # them. That core opens with the covering line is the first test's job.
   [ -n "${BATS_TEST_TMPDIR:-}" ] && [ -d "$BATS_TEST_TMPDIR" ] || false
   local target="$BATS_TEST_TMPDIR/CLAUDE.md"
   run bash "$REPO/install-standards.sh" "$CORE" "$CLAUDE" "$target"

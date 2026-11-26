@@ -44,7 +44,8 @@ lists that the CLI accepts. Nothing breaks; the CLI is the gate.
 
 ## Tests
 
-`bats tests/ claude-setup/tests/` runs every test. The setup and installer tests use a fake home directory and
-a fake `Code` tree, with `brew` faked, and never touch the real machine. `tests/standards.bats`
-reads the real standards files, installs them into a temporary folder, and lints the result when
-`markdownlint-cli2` is installed.
+`bats tests/ claude-setup/tests/` runs every test. `tests/bootstrap.bats` uses a fake home
+directory, a fake `Code` tree and a fake `brew`. The installer and claude-setup tests work in
+temporary folders, most with a fake home. None of them touches the real machine.
+`tests/standards.bats` reads the real standards files, installs them into a temporary folder, and
+lints the result when `markdownlint-cli2` is installed.

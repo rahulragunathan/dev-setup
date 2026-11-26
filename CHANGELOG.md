@@ -29,24 +29,24 @@ repo.
   comes from is stated once, in the core, with only the form and the settings-alias pitfall in
   `claude.md`.
 - **Smaller corrections.** Inside a phase, a new branch is published only once the current
-  phase's record is committed on it. The phase gate's conditions are named as its visible results,
-  with phase-workflow's reviews first, and an agent without the skill asks before marking a PR
-  ready. The before-hand-off doc duty names config keys and diagram labels. `/simplify` states its
+  phase's record is committed on it. A PR pushed, clean and ready is what the phase gate produces,
+  not what it requires: phase-workflow's retrospective and reviews come first, and an agent
+  without the skill asks before any sign-off hand-off. The before-hand-off doc duty covers every
+  doc, comment and diagram label the change made wrong, wherever it sits. A branch that fixes a
+  known issue carries its ID in its name. `/simplify` states its
   guardrail inline instead of pointing to a section of phase-workflow. The `AGENTS.md` rule says
-  when Claude Code needs a `CLAUDE.md` that imports it.
+  which files make Claude Code skip `AGENTS.md`, and that a `CLAUDE.md` importing it goes beside it.
 - **"Decisions taken and not taken" moves to a new `AGENTS.md`.** README keeps setup and usage,
   and ROADMAP points to each.
 - **`claude-setup` states once, in its opening, that settings files are never printed**, naming
   `~/.claude.json` as well as `settings.json`; steps 2, 2b, 2c and 4 keep a short reminder.
 - **`docs/KNOWN_ISSUES.md` states its scale note once**, as the dev-skills 2.2.2 template does.
-  KI-05 drops the two halves 1.2.0 fixed and is rated High; KI-07 is rated High and KI-11
-  Critical. UNK-06 is settled: Claude Code skips `AGENTS.md` under a project `CLAUDE.md`, which the
-  `AGENTS.md` rule now says.
+  KI-05 drops the two halves 1.2.0 fixed and is rated High, as is KI-07.
 
 ### Added
 
 - **`tests/standards.bats`** pins the covering line, each fixed contradiction on the rule it
-  guards, a clean install of the real standards files and their lint.
+  guards, the `AGENTS.md` lookup, the KI branch name, a clean install of the real standards files and their lint.
 
 ## [1.2.0] - 2026-11-23 — standards change report
 
