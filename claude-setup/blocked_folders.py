@@ -199,7 +199,7 @@ def sweep_stale_temps(directories):
             discard(path)
 
 
-def publish(target, snapshot, data, pending_path, state_path, managed_now):
+def publish(target, snapshot, data, pending_path, state_path, managed_now, record):
     """Replace the settings file with data if it still holds snapshot. Returns False if it changed.
 
     The claim goes first, tied to the exact bytes it is for, so recover() can tell a settings write
@@ -215,7 +215,7 @@ def publish(target, snapshot, data, pending_path, state_path, managed_now):
         checkpoint("after-pending")
         os.replace(tmp, target)
         checkpoint("after-settings")
-        write_atomically(state_path, "".join(r + "\n" for r in managed_now))
+        write_atomically(state_path, record)
         os.unlink(pending_path)
         return True
     finally:
@@ -238,10 +238,11 @@ def report(folders, deny, new_deny):
 
 def run(list_path, settings_path):
     # JSON has no comments, so the rules this script owns are recorded beside the settings file
-    # it was given. The settings file itself is resolved, so a link to it is written through.
+    # it was given, with the pending claim and the lock.
     config_dir = os.path.dirname(settings_path) or "."
     state_path = os.path.join(config_dir, "blocked-folders.rules")
     pending_path = os.path.join(config_dir, "blocked-folders.pending")
+    # The settings file itself is resolved, so a link to it is written through, not replaced.
     target = os.path.realpath(settings_path)
     if len({os.path.realpath(list_path), target, os.path.realpath(state_path)}) < 3:
         raise Refused(1, "error: the list, the settings file and the ownership record must be "
@@ -285,7 +286,7 @@ def run(list_path, settings_path):
                 if managed_before is None or set(managed_now) != managed_before:
                     write_atomically(state_path, record)
                 break
-            if publish(target, snapshot, data, pending_path, state_path, managed_now):
+            if publish(target, snapshot, data, pending_path, state_path, managed_now, record):
                 break
         else:
             raise Refused(3, "error: the settings file changed while running; nothing changed, "

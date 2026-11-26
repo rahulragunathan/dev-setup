@@ -79,6 +79,22 @@ def servers_of(synced, plugin):
     return files, names, warnings
 
 
+def publish(settings_path, snapshot, data):
+    """Replace the settings file with data if it still holds snapshot. Returns False if it changed."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(settings_path) or ".", prefix=".settings.")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        checkpoint("before-compare")
+        if current_bytes(settings_path) != snapshot:
+            return False
+        os.replace(tmp, settings_path)
+        return True
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+
+
 def run(settings_path, synced, plugins):
     for plugin in plugins:
         if not PLUGIN_NAME.fullmatch(plugin):
@@ -106,20 +122,8 @@ def run(settings_path, synced, plugins):
         if not new:
             break
         denied.extend(new)
-        directory = os.path.dirname(settings_path) or "."
-        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings.")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
-                f.write("\n")
-            checkpoint("before-compare")
-            if current_bytes(settings_path) != snapshot:
-                continue
-            os.replace(tmp, settings_path)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(tmp)
-        break
+        if publish(settings_path, snapshot, (json.dumps(data, indent=2) + "\n").encode("utf-8")):
+            break
     else:
         raise Refused(3, "refused: the settings file changed while running; nothing changed, rerun")
     print(f"ok: {len(new)} connectors added to deniedMcpServers, {len(denied)} in all")
