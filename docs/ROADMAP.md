@@ -41,6 +41,7 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | High |
 | [KI-12](KNOWN_ISSUES.md#ki-12) | The settings helpers trust every writer to the folders they use | Rare | High |
 | [KI-13](KNOWN_ISSUES.md#ki-13) | The settings helpers drop a settings file's ACL and extended attributes | Rare | High |
+| [KI-14](KNOWN_ISSUES.md#ki-14) | Step 2's quiet check accepts NaN and can block on a FIFO | Rare | High |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 | [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |

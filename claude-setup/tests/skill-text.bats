@@ -73,3 +73,11 @@ teardown() { [ -n "${TEST_TMP:-}" ] && rm -rf "$TEST_TMP"; }
   section="$(awk '/^### 1\./{on=1; next} /^### /{on=0} on' "$SKILL")"
   [[ "$section" == *'CLAUDE_CONFIG_DIR'* ]] || false
 }
+
+@test "steps 2 and 3 write to the folder step 1 names" {
+  # Fails if step 2 names ~/.claude/settings.json outright, or step 3 installs the standards into
+  # the default folder while CLAUDE_CONFIG_DIR names another.
+  ! grep -qF '### 2. Merge `~/.claude/settings.json`' "$SKILL" || false
+  line="$(grep -F 'install-standards.sh" "$CODE_ROOT/dev-setup/standards/core.md"' "$SKILL")"
+  [[ "$line" == *'${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md'* ]] || false
+}

@@ -19,7 +19,7 @@ appended. When no phase is in flight the body is the single line `No phase in fl
 | Branched from | `origin/main` at `1b698fd` |
 | Started | 2026-11-26 |
 | `PR` | 8 |
-| Release | v1.4.0 |
+| Release | v2.0.0 |
 
 `squash` is the first allowed method in the order squash, rebase, merge. The plan lives in
 `~/.claude/plans/2026-11-26-settings-helpers-plan.md`, its design in
@@ -36,4 +36,7 @@ first pass reworked the pending claim (before and after hashes and the staged fi
 the per-copy reconcile, the sidecar names and the input checks; KI-12 was narrowed and KI-13 filed.
 The second pass cut recovery back to proof only (the very file staged, or the very file read),
 narrowed claims on every read, bound the record to its settings file, and moved to one lock per
-folder; KI-12 and KI-13 were re-rated High.
+folder; KI-12 and KI-13 were re-rated High. The third pass still found new ways for that
+ownership tracking to remove a user's rule, so on the user's choice `blocked-folders` stopped
+removing rules at all: it only adds them and counts leftovers. That drop of behaviour makes the
+release 2.0.0. The pending claim, recovery and record header went with it.

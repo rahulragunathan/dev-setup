@@ -35,7 +35,7 @@ printing a value.
 `~/.claude`, or `$CLAUDE_CONFIG_DIR` when that is set: the helpers and the quiet check below
 follow it too. All paths below are under it.
 
-### 2. Merge `~/.claude/settings.json` permissions
+### 2. Merge `settings.json` permissions in the config dir
 
 **Merge in place if the file exists, without printing it** (see the opening). Preserve `model`, `enabledPlugins`, `effortLevel`, prior `allow`/`deny`, etc. Ensure `permissions.allow` is the **union** (deduplicated) of its current entries and the list below, likewise `permissions.deny`. If the file doesn't exist, create it with a `permissions` block and the settings the rules below name.
 
@@ -152,10 +152,13 @@ tool-neutral, so other agents' setup reads the same file.
 bash "$HOME/.claude/skills/claude-setup/blocked-folders.sh"
 ```
 
-The script gives each listed folder a `Read` and an `Edit` deny rule, and on a rerun replaces only
-the rules it wrote before, which it records in `~/.claude/blocked-folders.rules` (under
-`CLAUDE_CONFIG_DIR` when that is set). Report its output
-to the user as it is, including any `missing folder:` line (still blocked, since Drive may not
+The script gives each listed folder a `Read` and an `Edit` deny rule. **It only adds rules; it
+never removes one**, since it cannot prove a rule is still its own while Claude Code and editors
+also write `settings.json`. A folder taken off the list keeps its rules, which only over-blocks;
+the script counts them in `warning: N rules from folders no longer listed are still in the
+settings file`, from the record it keeps in `blocked-folders.rules` beside `settings.json`. Tell the
+user they can remove those rules by hand, in `settings.json` under `permissions.deny`; do not do it
+for them, and do not print the file. Report its output to the user as it is, including any `missing folder:` line (still blocked, since Drive may not
 have synced it yet) and any `warning:` line. The output names a folder by its line in the list,
 never by its path. **Never open the list** to say which folder a line means: the user can look it
 up, and its paths must stay out of the transcript.
@@ -172,15 +175,10 @@ up, and its paths must stay out of the transcript.
     Nothing changed. Tell the user; do not open either file.
   - The list and the files beside `settings.json` name the same file, or a file operation failed.
     Tell the user.
-  - `the settings file was updated, but the ownership record could not be written`. The rules are
-    in place; rerun the step to settle the record.
+  - `the settings file was updated, but the record could not be written`. The rules are in
+    place; rerun the step so the leftover count is right.
 - **Exit 3** means another program changed `settings.json` on each of three tries. Nothing
   changed; rerun the step.
-- **`warning: an earlier run was interrupted`** means a past run stopped mid-write. The script
-  has settled the record, giving up any claim it cannot prove, so no rule of the user's is lost; a
-  rule it gave up stays until the user removes it. Report the line as it is, and the same for
-  `warning: the ownership record holds N lines this script never writes` and `warning: the
-  ownership record is for another settings file`.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 
@@ -193,7 +191,7 @@ shared by every tool, joined with `standards/claude.md`:
 
 ```bash
 CODE_ROOT="$(dirname -- "$(cd "$HOME/.claude/skills" && pwd -P)")"
-bash "$CODE_ROOT/dev-setup/install-standards.sh" "$CODE_ROOT/dev-setup/standards/core.md" "$CODE_ROOT/dev-setup/standards/claude.md"
+bash "$CODE_ROOT/dev-setup/install-standards.sh" "$CODE_ROOT/dev-setup/standards/core.md" "$CODE_ROOT/dev-setup/standards/claude.md" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"
 ```
 
 It prints what it did: `created`, `adopted`, `updated (+A -R lines)`, or `already current`, when it wrote nothing, not even the backup. Report that word to the user, with the counts for `updated`.

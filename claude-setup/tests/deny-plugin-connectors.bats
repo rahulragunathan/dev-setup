@@ -203,18 +203,21 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
 }
 
 @test "a run stopped after staging leaves no copy of the settings behind" {
-  # Fails if a staged copy of the settings outlives a stopped run.
-  run_hooked before-compare=stop data
+  # Fails if a staged copy of the settings outlives a stopped run, including when every run after
+  # it is a no-op.
+  bash "$SCRIPT" data >/dev/null
+  run_hooked before-compare=stop design
   [ "$status" -eq 9 ] || false
+  [ -n "$(ls -A "$HOME/.claude/.deny-plugin-connectors.staging" 2>/dev/null || true)" ] || false
   run bash "$SCRIPT" data
   [ "$status" -eq 0 ] || false
-  [ -z "$(ls -A "$HOME/.claude" | grep -E '^\.(settings\.|deny-plugin-connectors\.tmp-)' || true)" ] || false
+  [ -z "$(ls -A "$HOME/.claude/.deny-plugin-connectors.staging" 2>/dev/null || true)" ] || false
 }
 
 @test "settings this script cannot rewrite faithfully are refused" {
   # Fails if a value that does not survive a round trip is rewritten into something else.
   for json in '{"x": 1e400, "deniedMcpServers": []}' '{"x": 1, "x": 2}' '{"x": NaN}' \
-    '{"x": 1e-400}' '{"x": 9007199254740993.0}'; do
+    '{"x": 1e-400}' '{"x": 9007199254740993.0}' '{"x": 1e-9999999999999999999999}'; do
     printf '%s\n' "$json" > "$SETTINGS"
     cp "$SETTINGS" "$TEST_TMP/before"
     run bash "$SCRIPT" data
@@ -271,6 +274,42 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
   run bash -c 'cd "$1" && CDPATH="$2" bash claude-setup/deny-plugin-connectors.sh data' _ \
     "$(dirname "$(dirname "$SCRIPT")")" "$TEST_TMP/cdp"
   [ "$status" -eq 0 ] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "a manifest holding NaN is skipped as malformed" {
+  # Fails if the read-only manifest parse accepts NaN, which is not JSON.
+  printf '{"x": NaN, "mcpServers":{"pdf":{"command":"pdf"}}}\n' > "$SYNC/pdf-viewer/.mcp.json"
+  run bash "$SCRIPT" pdf-viewer
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped a malformed manifest for pdf-viewer"* ]] || false
+  [ -z "$(denied | grep -F 'pdf-viewer' || true)" ] || false
+}
+
+@test "a settings link pointed at another profile mid-run writes the new profile" {
+  # Fails if the link is resolved once, so a switch during the run exhausts every attempt on the
+  # old profile.
+  mkdir -p "$TEST_TMP/p1" "$TEST_TMP/p2"
+  mv "$SETTINGS" "$TEST_TMP/p1/settings.json"; cp "$TEST_TMP/p1/settings.json" "$TEST_TMP/p2/settings.json"
+  ln -s "$TEST_TMP/p1/settings.json" "$SETTINGS"
+  printf 'import os\nif call == 1:\n    os.unlink("%s")\n    os.symlink("%s", "%s")\n' "$SETTINGS" "$TEST_TMP/p2/settings.json" "$SETTINGS" > "$TEST_TMP/switch.py"
+  run_hooked before-compare=run:"$TEST_TMP/switch.py" data
+  [ "$status" -eq 0 ] || false
+  grep -qF 'plugin:data:hex' "$TEST_TMP/p2/settings.json"
+}
+
+@test "an edit made in place while the compare reads the file survives" {
+  # Fails if the final compare trusts a read during which the same file changed in place.
+  cat > "$TEST_TMP/edit.py" <<PY
+if call == 1:
+    with open("$SETTINGS", "r+") as f:
+        f.seek(0)
+        f.write('{"deniedMcpServers": [{"serverName": "hand-edit"}]}\n')
+        f.truncate()
+PY
+  run_hooked during-compare-read=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 0 ] || false
+  denied | grep -qx 'hand-edit'
   denied | grep -qx 'plugin:data:hex'
 }
 

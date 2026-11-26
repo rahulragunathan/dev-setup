@@ -116,7 +116,7 @@ The helpers resolve paths by name each time they open a file. A process that can
 can swap a file or a link between two of those opens, so a check and the open that follows can
 see different files: the helper can then write to a different target and report success. Two
 config folders whose `settings.json` links into one folder also take different locks, so one run's
-stale-temp sweep there can delete the other's live temp file.
+sweep of the staging folder there can delete the other's live staged file.
 
 ### Example scenario
 
@@ -128,7 +128,7 @@ check and the manifest's open, so a manifest from elsewhere names what gets deni
 Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
 can write to, and take the lock in the folder the settings file lives in.
 
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 plan review and phase review pass 1, 2026-11-26.
+**Source:** gpt-6.2-astra:high — dev-setup 2.0.0 plan review and phase review passes 1 and 3, 2026-11-26.
 
 ---
 
@@ -138,7 +138,7 @@ can write to, and take the lock in the folder the settings file lives in.
 
 **Severity:** High
 **Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(directory, data, info):`
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(staging, data, info):`
 
 ### What happens
 
@@ -157,7 +157,34 @@ file that has only the mode bits.
 Copy ACLs and extended attributes onto the staged file, and include the mode in the final
 compare.
 
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 1, 2026-11-26.
+**Source:** gpt-6.2-astra:high — dev-setup 2.0.0 phase review pass 1, 2026-11-26.
+
+---
+
+<a id="ki-14"></a>
+
+## KI-14 — step 2's quiet check accepts NaN and can block on a FIFO
+
+**Severity:** High
+**Likelihood:** Rare
+**Where:** [SKILL.md](../claude-setup/SKILL.md) — `Validate after writing`
+
+### What happens
+
+The quiet check parses `settings.json` with Python's default decoder, which accepts `NaN` and
+`Infinity`, so it prints `valid` for a file Claude Code rejects, and every setting in it is then
+disabled. It also opens the file without checking its type, so a FIFO there blocks it.
+
+### Example scenario
+
+A hand edit leaves `"x": NaN` in `settings.json`; the check says `valid` and the user moves on.
+
+### Notes for a fix
+
+Move the check into a module beside the helpers, with their strict parser and regular-file check;
+three copies of the parser then justify one shared module.
+
+**Source:** gpt-6.2-astra:high — dev-setup 2.0.0 phase review pass 3, 2026-11-26.
 
 ---
 
@@ -173,8 +200,8 @@ compare.
 
 For a missing list, `blocked-folders.sh` exits before reading settings and says no folders
 are blocked, and step 2c repeats it, while step 6 now says earlier rules are kept; on a fresh
-machine there are none. For an empty list it says the same, though the user's own deny rules
-survive the reconcile.
+machine there are none. For an empty list it says the same, though every rule earlier runs added
+is still in place, since the script no longer removes rules.
 
 ### Example scenario
 
