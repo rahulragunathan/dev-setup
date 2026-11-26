@@ -102,7 +102,9 @@ Rules that matter:
   and merges `plugin:<plugin>:<server>` names into `deniedMcpServers`, keeping any entries already
   there. Several plugins declare the same service and Claude Code shows only one copy, so it denies
   every plugin's copy. The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`.
-  Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected.
+  Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected. Exit 3
+  means another program changed `settings.json` on each of three tries; nothing changed, so rerun
+  the command.
 - **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
@@ -159,8 +161,13 @@ up, and its paths must stay out of the transcript.
 - **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
   this machine.** Say so prominently here and again in step 6's report, with the list's path and
   format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
-- **Exit 1** means `settings.json` is not valid JSON, or has no usable `permissions.deny` list. The
-  file is untouched. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
+- **Exit 1** means `settings.json` is not valid JSON, has no usable `permissions.deny` list, or
+  is not a regular file, or the ownership record holds a line the script never writes. The file is
+  untouched. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
+- **Exit 3** means another program changed `settings.json` on each of three tries. Nothing
+  changed; rerun the step.
+- **`warning: an earlier run was interrupted`** means a past run stopped mid-write. The script
+  has settled the record and lost no rule of the user's; report the line as it is.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 

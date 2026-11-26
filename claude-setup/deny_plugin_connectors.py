@@ -15,6 +15,8 @@ import tempfile
 # A plugin name is one literal path component: no separator, no glob syntax, not . or ..,
 # since it must start with a letter or digit.
 PLUGIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# A settings file that keeps changing is left alone after this many tries.
+ATTEMPTS = 3
 
 
 class Refused(Exception):
@@ -30,9 +32,11 @@ def checkpoint(stage):
 
 
 def read_settings(settings_path):
+    """Return (bytes, parsed settings); refuses a missing, invalid or wrong-shaped file."""
     try:
-        with open(settings_path, encoding="utf-8") as f:
-            data = json.load(f)
+        with open(settings_path, "rb") as f:
+            snapshot = f.read()
+        data = json.loads(snapshot.decode("utf-8"))
     except (OSError, ValueError):
         raise Refused(1, "refused: the settings file is missing or not valid JSON; fix it and rerun")
     if not isinstance(data, dict):
@@ -40,7 +44,16 @@ def read_settings(settings_path):
     if not isinstance(data.setdefault("deniedMcpServers", []), list):
         raise Refused(1, "refused: the settings file has no usable deniedMcpServers list; fix it "
                          "and rerun")
-    return data
+    return snapshot, data
+
+
+def current_bytes(path):
+    """The file's bytes now, or None if it is absent: what the snapshot is compared with."""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
 
 
 def servers_of(synced, plugin):
@@ -73,35 +86,43 @@ def run(settings_path, synced, plugins):
                               "name)")
     # Resolved once, so a linked settings file is written through instead of replaced by a file.
     settings_path = os.path.realpath(settings_path)
-    data = read_settings(settings_path)
-    denied = data["deniedMcpServers"]
-    added = 0
+    # The manifests are read once and reported once; only the settings file can change mid-run.
+    entries = []
     for plugin in plugins:
         files, names, warnings = servers_of(synced, plugin)
         for line in warnings:
             print(line)
         if not files:
             print(f"not synced here: {plugin}")
-            continue
         for name in names:
             entry = {"serverName": f"plugin:{plugin}:{name}"}
-            if entry not in denied:
-                denied.append(entry)
-                added += 1
+            if entry not in entries:
+                entries.append(entry)
 
-    if added:
+    for _ in range(ATTEMPTS):
+        snapshot, data = read_settings(settings_path)
+        denied = data["deniedMcpServers"]
+        new = [e for e in entries if e not in denied]
+        if not new:
+            break
+        denied.extend(new)
         directory = os.path.dirname(settings_path) or "."
         fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings.")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
                 f.write("\n")
+            checkpoint("before-compare")
+            if current_bytes(settings_path) != snapshot:
+                continue
             os.replace(tmp, settings_path)
-        except BaseException:
+        finally:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(tmp)
-            raise
-    print(f"ok: {added} connectors added to deniedMcpServers, {len(denied)} in all")
+        break
+    else:
+        raise Refused(3, "refused: the settings file changed while running; nothing changed, rerun")
+    print(f"ok: {len(new)} connectors added to deniedMcpServers, {len(denied)} in all")
     return 0
 
 

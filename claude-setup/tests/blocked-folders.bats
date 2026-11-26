@@ -309,6 +309,183 @@ MARK=ZQ7-PRIVATE
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["permissions"]["deny"]; sys.exit(0 if {"odd": 1} in d else 1)' "$SETTINGS"
 }
 
+# --- concurrent edits and interrupted runs (KI-11) -----------------------------------------------
+# hook.py runs the module with checkpoint() replaced, so a test can edit the settings file, stop the
+# process, or wait, at one named stage of a run.
+
+run_hooked() {
+  local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  run python3 -I "$here/hook.py" "$(dirname "$here")/blocked_folders.py" "$@" -- "$LIST" "$SETTINGS"
+}
+
+# Write a hook script that adds deny rule $2 to the settings file: once (on the first call) or
+# always (a distinct rule each call). Each call also saves a copy of what it left.
+edit_hook() {
+  cat > "$TEST_TMP/edit.py" <<PY
+import json, shutil
+if "$1" == "always" or call == 1:
+    rule = "$2" if "$1" == "once" else "Bash(hand-edit-%d:*)" % call
+    try:
+        s = json.load(open("$SETTINGS"))
+    except FileNotFoundError:
+        s = {}
+    s.setdefault("permissions", {}).setdefault("deny", []).append(rule)
+    json.dump(s, open("$SETTINGS", "w"))
+    shutil.copy("$SETTINGS", "$TEST_TMP/last.json")
+PY
+}
+
+# How many times stage $1 was reached; 0 when no stage ever was.
+calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" || true; else echo 0; fi; }
+no_temp_files() { [ -z "$(ls -A "$HOME/.claude" | grep '^\.blocked-folders\.' || true)" ]; }
+
+@test "a concurrent edit survives and the helper's change still lands" {
+  # Fails if the helper writes over an edit made after it read the settings file (KI-11).
+  echo '{}' > "$SETTINGS"
+  edit_hook once 'Bash(hand-edit:*)'
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 0 ] || false
+  [ "$(calls before-compare)" -eq 2 ] || false
+  has_rule 'Bash(hand-edit:*)'
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "an edit on every attempt is refused with exit 3" {
+  # Fails if the helper replaces a file that keeps changing, or leaves a temp file behind.
+  mkdir -p "$DRIVE/A $MARK"
+  printf '%s\n' "$DRIVE/A $MARK" > "$LIST"
+  grep -q "$MARK" "$LIST"
+  echo '{}' > "$SETTINGS"
+  edit_hook always
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 3 ] || false
+  [ "$(calls before-compare)" -eq 3 ] || false
+  [[ "$output" == *"error: the settings file changed while running; nothing changed, rerun"* ]] || false
+  [[ "$output" != *"$MARK"* ]] || false
+  cmp "$TEST_TMP/last.json" "$SETTINGS"
+  [ ! -e "$STATE" ] || false
+  no_temp_files || false
+}
+
+# Run list A normally, then list B with a stop at stage $1.
+interrupted_run() {
+  echo '{"permissions": {"deny": ["Bash(dd:*)"]}}' > "$SETTINGS"
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  bash "$SCRIPT" >/dev/null
+  printf '%s\n' "$DRIVE/Private B" > "$LIST"
+  run_hooked "$1"=stop
+  [ "$status" -eq 9 ] || false
+}
+
+@test "a stop after the pending write loses nothing" {
+  # Fails if a run that stopped before its settings write leaves the old rules unremovable, or
+  # leaves its staged copy of the settings behind.
+  interrupted_run after-pending
+  has_rule "Read(/$DRIVE/Private A/**)"
+  ! no_temp_files || false
+  : > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: an earlier run was interrupted"* ]] || false
+  [ "$(deny_rules)" = 'Bash(dd:*)' ] || false
+  # The stopped run's staged copy of the settings is cleared, not left in the config folder.
+  no_temp_files || false
+}
+
+@test "a stop after the settings rename loses nothing" {
+  # Fails if a run that stopped after its settings write leaves its new rules looking hand-written.
+  interrupted_run after-settings
+  has_rule "Read(/$DRIVE/Private B/**)"
+  : > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: an earlier run was interrupted"* ]] || false
+  [ "$(deny_rules)" = 'Bash(dd:*)' ] || false
+}
+
+@test "an interrupted run followed by a hand edit keeps the new rules" {
+  # Fails if recovery adopts a claim made for settings bytes that have since changed: the new
+  # rules may now be the user's, so they must stay.
+  interrupted_run after-settings
+  python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["permissions"]["deny"].append("Bash(later:*)"); json.dump(s, open(p,"w"))' "$SETTINGS"
+  : > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: an earlier run was interrupted"* ]] || false
+  has_rule "Read(/$DRIVE/Private B/**)"
+  has_rule 'Bash(later:*)'
+  has_rule 'Bash(dd:*)'
+}
+
+@test "a wanted rule added during the run stays the user's" {
+  # Fails if a retry counts a wanted rule the user added mid-run as one the script wrote.
+  echo '{}' > "$SETTINGS"
+  edit_hook once "Read(/$DRIVE/Private A/**)"
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 0 ] || false
+  ! grep -qxF "Read(/$DRIVE/Private A/**)" "$STATE" || false
+  : > "$LIST"
+  run_script
+  has_rule "Read(/$DRIVE/Private A/**)"
+  [ -z "$(deny_rules | grep -F "Edit(/$DRIVE/Private A/**)" || true)" ] || false
+}
+
+@test "two runs at once both finish and the record is complete" {
+  # Fails if a second run interleaves with the first, so a managed rule ends up unrecorded.
+  echo '{}' > "$SETTINGS"
+  local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  python3 -I "$here/hook.py" "$(dirname "$here")/blocked_folders.py" \
+    before-compare=wait:"$TEST_TMP/go" -- "$LIST" "$SETTINGS" > "$TEST_TMP/run1.out" 2>&1 &
+  first=$!
+  for _ in $(seq 100); do [ "$(calls before-compare)" -ge 1 ] && break; sleep 0.05; done
+  [ "$(calls before-compare)" -ge 1 ] || { kill "$first"; false; }
+  bash "$SCRIPT" > "$TEST_TMP/run2.out" 2>&1 &
+  second=$!
+  sleep 1
+  touch "$TEST_TMP/go"
+  wait "$first" || false
+  wait "$second" || false
+  for rule in "Read(/$DRIVE/Private A/**)" "Edit(/$DRIVE/Private B/**)"; do
+    has_rule "$rule"
+    grep -qxF "$rule" "$STATE" || { echo "unrecorded: $rule"; false; }
+  done
+}
+
+@test "a concurrent edit that breaks the JSON ends in exit 1" {
+  # Fails if the retry writes over a file the editor left invalid.
+  echo '{}' > "$SETTINGS"
+  printf 'if call == 1:\n    open("%s", "w").write("{")\n' "$SETTINGS" > "$TEST_TMP/edit.py"
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 1 ] || false
+  [ "$(cat "$SETTINGS")" = '{' ] || false
+  no_temp_files || false
+}
+
+@test "a settings file created mid-run is not overwritten" {
+  # Fails if the helper replaces a settings file that appeared after it found none.
+  [ ! -e "$SETTINGS" ]
+  edit_hook once 'Bash(hand-edit:*)'
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 0 ] || false
+  has_rule 'Bash(hand-edit:*)'
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "nothing to change writes nothing" {
+  # Guard: fails if a run with nothing to change rewrites the settings file, which would also
+  # make a busy file block it.
+  echo '{}' > "$SETTINGS"
+  bash "$SCRIPT" >/dev/null
+  cp "$SETTINGS" "$TEST_TMP/before"
+  inode="$(ls -i "$SETTINGS" | awk '{print $1}')"
+  edit_hook always
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 0 ] || false
+  [ "$(calls before-compare)" -eq 0 ] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+  [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
+}
+
 # A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
 # reads PYTHONPATH and imports it at startup, whatever the program imports itself.
 plant_python() {

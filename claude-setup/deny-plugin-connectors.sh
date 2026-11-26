@@ -8,7 +8,11 @@
 # Several plugins declare the same service, and Claude Code shows one copy of it, so every
 # plugin's copy is denied; denying only the visible one just exposes the next.
 #
-# Exit 0 done, 1 settings.json unreadable or not JSON (left unchanged).
+# The work is in deny_plugin_connectors.py beside this script. If settings.json changes while it
+# runs, it starts again from the new content, up to three times.
+#
+# Exit 0 done; 1 settings.json missing, not JSON, or the wrong shape (left unchanged); 3 it kept
+# changing (left unchanged, rerun); 64 usage, including a plugin name that is not a plain name.
 
 set -euo pipefail
 

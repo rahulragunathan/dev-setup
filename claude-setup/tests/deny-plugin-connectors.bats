@@ -124,6 +124,71 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
   cmp "$TEST_TMP/before" "$SETTINGS"
 }
 
+# --- concurrent edits (KI-11) ----------------------------------------------------------------------
+
+run_hooked() {
+  local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  run python3 -I "$here/hook.py" "$(dirname "$here")/deny_plugin_connectors.py" "$1" -- \
+    "$SETTINGS" "$HOME/.claude/plugins/synced" "${@:2}"
+}
+
+# A hook script that adds a deniedMcpServers entry: once, or a distinct one on every call.
+edit_hook() {
+  cat > "$TEST_TMP/edit.py" <<PY
+import json, shutil
+if "$1" == "always" or call == 1:
+    s = json.load(open("$SETTINGS"))
+    s["deniedMcpServers"].append({"serverName": "hand-edit-%d" % call})
+    json.dump(s, open("$SETTINGS", "w"))
+    shutil.copy("$SETTINGS", "$TEST_TMP/last.json")
+PY
+}
+
+# How many times stage $1 was reached; 0 when no stage ever was.
+calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" || true; else echo 0; fi; }
+
+@test "a concurrent edit survives and the connectors still land" {
+  # Fails if the helper writes over an edit made after it read the settings file (KI-11).
+  edit_hook once
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 0 ] || false
+  [ "$(calls before-compare)" -eq 2 ] || false
+  denied | grep -qx 'hand-edit-1'
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "an edit on every attempt is refused with exit 3" {
+  # Fails if the helper replaces a file that keeps changing, or leaves a temp file behind.
+  edit_hook always
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 3 ] || false
+  [ "$(calls before-compare)" -eq 3 ] || false
+  [[ "$output" == *"refused: the settings file changed while running; nothing changed, rerun"* ]] || false
+  cmp "$TEST_TMP/last.json" "$SETTINGS"
+  [ -z "$(ls -A "$HOME/.claude" | grep '^\.settings\.' || true)" ] || false
+}
+
+@test "a concurrent edit that breaks the JSON ends in exit 1" {
+  # Fails if the retry writes over a file the editor left invalid.
+  printf 'if call == 1:\n    open("%s", "w").write("{")\n' "$SETTINGS" > "$TEST_TMP/edit.py"
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 1 ] || false
+  [ "$(cat "$SETTINGS")" = '{' ] || false
+}
+
+@test "nothing to add writes nothing" {
+  # Guard: fails if a run with nothing to add rewrites the settings file.
+  bash "$SCRIPT" data >/dev/null
+  cp "$SETTINGS" "$TEST_TMP/before"
+  inode="$(ls -i "$SETTINGS" | awk '{print $1}')"
+  edit_hook always
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 0 ] || false
+  [ "$(calls before-compare)" -eq 0 ] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+  [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
+}
+
 # A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
 # reads PYTHONPATH and imports it at startup, whatever the program imports itself.
 plant_python() {

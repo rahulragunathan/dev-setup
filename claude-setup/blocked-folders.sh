@@ -9,6 +9,14 @@
 #
 # The rules stop an agent stumbling into a folder. They are not a security boundary: see the
 # "Private folders" section of REFERENCE.md for what they do not cover.
+#
+# The work is in blocked_folders.py beside this script. Beside settings.json it keeps
+# blocked-folders.rules (the rules it owns), blocked-folders.pending (only while a write is in
+# progress) and blocked-folders.lock. If settings.json changes while it runs, it starts again from
+# the new content, up to three times. Its output names a folder by its list line, never its path.
+#
+# Exit 0 done; 1 the settings file or the record is unusable (nothing changed); 2 no list;
+# 3 the settings file kept changing (nothing changed, rerun); 64 usage.
 
 set -euo pipefail
 
