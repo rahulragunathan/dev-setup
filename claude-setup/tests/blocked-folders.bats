@@ -486,6 +486,17 @@ interrupted_run() {
   [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
 }
 
+@test "runs through a linked folder, as bootstrap installs it" {
+  # Fails if the script cannot find its module when run from ~/.claude/skills/claude-setup, which
+  # reaches it through folder links.
+  ln -s "$(dirname "$SCRIPT")" "$TEST_TMP/linked"
+  [ -L "$TEST_TMP/linked" ]
+  echo '{}' > "$SETTINGS"
+  run bash -c 'cd / && bash "$1"' _ "$TEST_TMP/linked/blocked-folders.sh"
+  [ "$status" -eq 0 ] || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
 # A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
 # reads PYTHONPATH and imports it at startup, whatever the program imports itself.
 plant_python() {

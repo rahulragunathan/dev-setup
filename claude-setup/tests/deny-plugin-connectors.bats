@@ -189,6 +189,15 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
   [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
 }
 
+@test "runs through a linked folder, as bootstrap installs it" {
+  # Fails if the script cannot find its module when run through folder links.
+  ln -s "$(dirname "$SCRIPT")" "$TEST_TMP/linked"
+  [ -L "$TEST_TMP/linked" ]
+  run bash -c 'cd / && bash "$1" data' _ "$TEST_TMP/linked/deny-plugin-connectors.sh"
+  [ "$status" -eq 0 ] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
 # A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
 # reads PYTHONPATH and imports it at startup, whatever the program imports itself.
 plant_python() {
