@@ -21,12 +21,13 @@ repo.
   and an editor that still writes through a file it opened before the rename is not seen. A run
   with nothing to change, by value, writes nothing, whatever the file's formatting.
 - **An interrupted `blocked-folders` run never makes a later one remove a rule the user wrote
-  (KI-11).** Before the rename it writes a pending claim naming the exact file it staged and the
-  settings before and after. The next run keeps the new claims only if `settings.json` is that
-  file, the old ones only if it is still the old bytes, and otherwise only the rules claimed in
-  both. Each claim removes one copy of its rule, a claim to a rule already gone is dropped, a
-  record line the script could not have written is never treated as its own, and the list is read
-  under a lock that stops two runs interleaving.
+  (KI-11).** Before the rename it writes a pending claim naming the file it read and the file it
+  staged. The next run keeps the new claims only if `settings.json` is the very file staged, and
+  the old record only if it is still the very file read; anything else gives up every claim, and
+  the rules stay as the user's. The record names the settings file it is for, so it claims nothing
+  in another one. Each claim removes one copy of its rule, a claim to a rule seen gone on any read
+  is given up at once, a record line the script could not have written is never treated as its
+  own, and the list is read under one lock per folder that stops runs interleaving.
 - **The helpers' Python runs isolated (KI-09).** Both helpers, `install-link.sh` and step 2's quiet
   check use `python3 -I`, so Python ignores `PYTHONPATH` and the working folder.
 - **`blocked-folders` output names no private folder (KI-10).** Folders are named by their line in
@@ -34,13 +35,14 @@ repo.
   the agent never to open the list to resolve a line. Step 2's quiet check prints only `valid` or
   `invalid`, and reads `CLAUDE_CONFIG_DIR` like the helpers.
 - **Input checks in both helpers.** A symlinked `settings.json` is written through and keeps its
-  mode; JSON the helpers cannot rewrite unchanged (a repeated key, a number out of range) is
-  refused; a FIFO or other non-file input is refused instead of blocking. In `blocked-folders` a
+  mode and group; JSON the helpers cannot rewrite unchanged (a repeated key, a number that would
+  change) is refused; a FIFO or other non-file input, including at the lock, is refused instead of
+  blocking. In `blocked-folders` a
   folder path is normalised, and one holding a pattern character, a control character or a `..`
   segment, or naming the root folder, is left unblocked with a warning; a list or record that is
   not UTF-8 is refused; another settings file gets its own record. `deny-plugin-connectors` takes
-  only plain plugin names, skips a malformed manifest or one outside the synced folder, and clears
-  the temp file a stopped run left. A missing option value is a usage error (exit 64).
+  only plain plugin names, skips a malformed manifest or one outside the synced folder, clears the
+  temp file a stopped run left, and needs no lock when it has nothing to add. A missing option value is a usage error (exit 64).
 
 ### Changed
 

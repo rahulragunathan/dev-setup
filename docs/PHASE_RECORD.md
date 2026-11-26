@@ -34,3 +34,6 @@ would import without `-I`, since a script run as a file puts its own folder on t
 working folder; and both helpers now clear the temp files a stopped run left. The phase review's
 first pass reworked the pending claim (before and after hashes and the staged file's identity),
 the per-copy reconcile, the sidecar names and the input checks; KI-12 was narrowed and KI-13 filed.
+The second pass cut recovery back to proof only (the very file staged, or the very file read),
+narrowed claims on every read, bound the record to its settings file, and moved to one lock per
+folder; KI-12 and KI-13 were re-rated High.

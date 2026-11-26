@@ -32,7 +32,8 @@ printing a value.
 
 ### 1. Locate the config dir
 
-`~/.claude`. All paths below are under it.
+`~/.claude`, or `$CLAUDE_CONFIG_DIR` when that is set: the helpers and the quiet check below
+follow it too. All paths below are under it.
 
 ### 2. Merge `~/.claude/settings.json` permissions
 
@@ -105,7 +106,7 @@ Rules that matter:
   Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected. Exit 3
   means another program changed `settings.json` on each of three tries; nothing changed, so rerun
   the command.
-- **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")))' 2>/dev/null && echo valid || echo invalid`. It reads the folder the helpers write to, and prints no path when the file is broken. Malformed JSON silently disables **all** settings in the file.
+- **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")))' 2>/dev/null && echo valid || { echo invalid; false; }`. It reads the folder step 1 named, prints no path when the file is broken, and fails on `invalid`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
 
@@ -159,9 +160,9 @@ have synced it yet) and any `warning:` line. The output names a folder by its li
 never by its path. **Never open the list** to say which folder a line means: the user can look it
 up, and its paths must stay out of the transcript.
 
-- **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
-  this machine.** Say so prominently here and again in step 6's report, with the list's path and
-  format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
+- **Exit 2 (`not set up: no list at the list path`) or the empty-list warning means no folder is
+  blocked on this machine.** Say so prominently here and again in step 6's report, with the list's
+  default path above and its format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
 - **Exit 1.** The message says which of these it is:
   - `settings.json` is not valid JSON, holds JSON the script cannot rewrite unchanged (a repeated
     key, a number out of range), has no usable `permissions.deny` list, or is not a regular file.
@@ -178,7 +179,8 @@ up, and its paths must stay out of the transcript.
 - **`warning: an earlier run was interrupted`** means a past run stopped mid-write. The script
   has settled the record, giving up any claim it cannot prove, so no rule of the user's is lost; a
   rule it gave up stays until the user removes it. Report the line as it is, and the same for
-  `warning: the ownership record holds N lines this script never writes`.
+  `warning: the ownership record holds N lines this script never writes` and `warning: the
+  ownership record is for another settings file`.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 

@@ -145,7 +145,8 @@ J
   cp "$SETTINGS" "$TEST_TMP/before"
   run_script
   [ "$status" -eq 2 ]
-  [[ "$output" == *"not set up: no list at $LIST"* ]] || false
+  [[ "$output" == *"not set up: no list at the list path"* ]] || false
+  [[ "$output" != *"$LIST"* ]] || false
   cmp "$TEST_TMP/before" "$SETTINGS"
 }
 
@@ -242,7 +243,7 @@ MARK=ZQ7-PRIVATE
   [[ "$output" == *"added: 2 rules (list line 4)"* ]] || false
   printf '# private\n\n%s\n' "$DRIVE/Private A" > "$LIST"
   run_script
-  [[ "$output" == *"removed: 2 rules no longer listed"* ]] || false
+  [[ "$output" == *"removed: 2 rules this script had written"* ]] || false
 }
 
 @test "a path with a pattern character is not blocked and is named by line" {
@@ -479,17 +480,20 @@ interrupted_run() {
   first=$!
   for _ in $(seq 100); do [ "$(calls before-compare)" -ge 1 ] && break; sleep 0.05; done
   [ "$(calls before-compare)" -ge 1 ] || { kill "$first"; false; }
-  bash "$SCRIPT" > "$TEST_TMP/run2.out" 2>&1 &
+  python3 -I "$here/hook.py" "$(dirname "$here")/blocked_folders.py" \
+    -- "$LIST" "$SETTINGS" > "$TEST_TMP/run2.out" 2>&1 &
   second=$!
-  sleep 1
-  # The second run must still be waiting for the lock the first one holds.
-  kill -0 "$second" || { echo "second run did not wait"; false; }
+  for _ in $(seq 100); do [ "$(calls before-lock)" -ge 2 ] && break; sleep 0.05; done
+  [ "$(calls before-lock)" -eq 2 ] || false
+  sleep 0.5
+  # The second run reached the lock and is still waiting for the first to release it.
+  [ "$(calls after-lock)" -eq 1 ] || { echo "second run did not wait"; false; }
   touch "$TEST_TMP/go"
   wait "$first" || false
   wait "$second" || false
   expected="$(printf '%s\n' "Read(/$DRIVE/Private A/**)" "Edit(/$DRIVE/Private A/**)" \
     "Read(/$DRIVE/Private B/**)" "Edit(/$DRIVE/Private B/**)" | sort)"
-  [ "$(sort "$STATE")" = "$expected" ] || false
+  [ "$(grep -v '^# settings: ' "$STATE" | sort)" = "$expected" ] || false
   [ "$(deny_rules | sort)" = "$expected" ] || false
 }
 
@@ -612,15 +616,15 @@ interrupted_run() {
 @test "a list at a sidecar path is refused" {
   # Fails if the list may be the pending file, the lock, or the record spelled in another case,
   # so a write or a delete lands on the list.
+  echo '{}' > "$SETTINGS"
   for name in blocked-folders.pending blocked-folders.lock Blocked-Folders.RULES; do
     cp "$LIST" "$HOME/.claude/$name"
     cp "$LIST" "$TEST_TMP/before"
-    echo '{}' > "$SETTINGS"
-    printf 'x\n' > "$STATE"
     run bash "$SCRIPT" --list "$HOME/.claude/$name"
     [ "$status" -eq 1 ] || { echo "accepted: $name"; false; }
     [[ "$output" == *"must be different files"* ]] || false
-    rm -f "$HOME/.claude/$name" "$STATE"
+    cmp "$TEST_TMP/before" "$HOME/.claude/$name"
+    rm -f "$HOME/.claude/$name"
   done
 }
 
@@ -634,9 +638,11 @@ interrupted_run() {
     before-compare=wait:"$TEST_TMP/go" -- "$LIST" "$SETTINGS" > "$TEST_TMP/run1.out" 2>&1 &
   first=$!
   for _ in $(seq 100); do [ "$(calls before-compare)" -ge 1 ] && break; sleep 0.05; done
-  bash "$SCRIPT" > "$TEST_TMP/run2.out" 2>&1 &
+  python3 -I "$here/hook.py" "$(dirname "$here")/blocked_folders.py" \
+    -- "$LIST" "$SETTINGS" > "$TEST_TMP/run2.out" 2>&1 &
   second=$!
-  sleep 1
+  for _ in $(seq 100); do [ "$(calls before-lock)" -ge 2 ] && break; sleep 0.05; done
+  [ "$(calls before-lock)" -eq 2 ] || false
   printf '%s\n' "$DRIVE/Private B" > "$LIST"
   touch "$TEST_TMP/go"
   wait "$first" || false
@@ -678,13 +684,16 @@ interrupted_run() {
 }
 
 @test "settings this script cannot rewrite faithfully are refused" {
-  # Fails if a value that does not survive a round trip (a float too large to hold, a key given
-  # twice) is rewritten into something else.
-  for json in '{"x": 1e400}' '{"x": 1, "x": 2}' '{"x": NaN}'; do
+  # Fails if a value that does not survive a round trip (a float too large or too small to hold,
+  # one that rounds, a key given twice) is rewritten into something else.
+  for json in '{"x": 1e400}' '{"x": 1, "x": 2}' '{"x": NaN}' '{"x": 1e-400}' \
+    '{"x": 9007199254740993.0}'; do
     printf '%s\n' "$json" > "$SETTINGS"
     cp "$SETTINGS" "$TEST_TMP/before"
     run_script
     [ "$status" -eq 1 ] || { echo "accepted: $json"; false; }
+    [[ "$output" == *"is not valid JSON this script can rewrite"* ]] || false
+    [[ "$output" != *"Traceback"* ]] || false
     cmp "$TEST_TMP/before" "$SETTINGS"
   done
 }
@@ -692,14 +701,18 @@ interrupted_run() {
 @test "list lines with .. segments or control characters are not blocked" {
   # Fails if .. is collapsed (it can name another folder through a link), a NUL ends the run with
   # a traceback, or a Unicode line separator splits one line in two.
-  printf '%s\n%s\n%s\n%s\n' "$DRIVE/Private A/../Private B" "$DRIVE/Nul$(printf '\001')x" \
-    "$DRIVE/Sep$(printf '\342\200\250')x" "$DRIVE/Private A" > "$LIST"
+  printf '%s\n' "$DRIVE/Private A/../Private B" > "$LIST"
+  printf '%s\000x\n' "$DRIVE/Nul" >> "$LIST"
+  printf '%s\n%s\n%s\n' "$DRIVE/Sep$(printf '\342\200\250')x" "$DRIVE/Private A" \
+    "$DRIVE/C1$(printf '\302\205')x" >> "$LIST"
+  [ "$(tr -cd '\000' < "$LIST" | wc -c | tr -d ' ')" -eq 1 ] || false
   run_script
   [ "$status" -eq 0 ] || false
   [[ "$output" == *"warning: list line 1 not blocked: its path holds a .. segment"* ]] || false
   [[ "$output" == *"warning: list line 2 not blocked: its path holds a control character"* ]] || false
   [[ "$output" == *"warning: list line 3 not blocked: its path holds a control character"* ]] || false
   [[ "$output" == *"added: 2 rules (list line 4)"* ]] || false
+  [[ "$output" == *"warning: list line 5 not blocked: its path holds a control character"* ]] || false
   [[ "$output" != *"Traceback"* ]] || false
 }
 
@@ -769,6 +782,191 @@ interrupted_run() {
     "$(dirname "$(dirname "$SCRIPT")")" "$TEST_TMP/cdp"
   [ "$status" -eq 0 ] || false
   has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+# --- pass-2 phase review --------------------------------------------------------------------------
+
+# Run list A, then list B with a stop at stage $1, leaving a pending claim.
+switch_and_stop() {
+  echo '{}' > "$SETTINGS"
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  bash "$SCRIPT" >/dev/null
+  cp "$SETTINGS" "$TEST_TMP/a.json"
+  printf '%s\n' "$DRIVE/Private B" > "$LIST"
+  run_hooked "$1"=stop
+  [ "$status" -eq 9 ] || false
+}
+
+@test "restoring the old settings after an interrupted switch keeps the user's copy" {
+  # Fails if recovery revives the old claims because the settings hold the old bytes again, when
+  # the user restored them after the switch landed.
+  switch_and_stop after-settings
+  cp "$TEST_TMP/a.json" "$TEST_TMP/restore" && mv "$TEST_TMP/restore" "$SETTINGS"
+  : > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a rule wanted before and after an interruption is not reclaimed when the file changed" {
+  # Fails if recovery keeps claims common to both sides after someone else changed the file.
+  echo '{}' > "$SETTINGS"
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  bash "$SCRIPT" >/dev/null
+  printf '%s\n%s\n' "$DRIVE/Private A" "$DRIVE/Private B" > "$LIST"
+  run_hooked after-settings=stop
+  [ "$status" -eq 9 ] || false
+  python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["permissions"]["deny"].append("Bash(x:*)"); json.dump(s, open(p,"w"))' "$SETTINGS"
+  : > "$LIST"
+  run_script
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a claim seen gone on any attempt is given up, and stays given up" {
+  # Fails if a claim is narrowed only on the first read, or only in memory, so a rule the user
+  # removes and writes back mid-run, or after a refused run, is removed as the script's.
+  echo '{}' > "$SETTINGS"
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  bash "$SCRIPT" >/dev/null
+  printf '%s\n' "$DRIVE/Private B" > "$LIST"
+  cat > "$TEST_TMP/edit.py" <<PY
+import json
+s = json.load(open("$SETTINGS"))
+deny = s["permissions"]["deny"]
+rule = "Read(/$DRIVE/Private A/**)"
+if call == 1:
+    deny.remove(rule)
+else:
+    deny.append(rule) if rule not in deny else None
+    deny.append("Bash(n-%d:*)" % call)
+json.dump(s, open("$SETTINGS", "w"))
+PY
+  run_hooked before-compare=run:"$TEST_TMP/edit.py"
+  [ "$status" -eq 3 ] || false
+  ! grep -qxF "Read(/$DRIVE/Private A/**)" "$STATE" || false
+  : > "$LIST"
+  run_script
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "the sweep never deletes a live input whose name matches the temp pattern" {
+  # Fails if a settings file or list named like a temp file is swept before it is read.
+  name=".blocked-folders.tmp-abcd1234.partial"
+  echo '{"model": "keep"}' > "$HOME/.claude/$name"
+  run bash "$SCRIPT" --settings "$HOME/.claude/$name"
+  [ "$status" -eq 0 ] || false
+  grep -q '"model": "keep"' "$HOME/.claude/$name"
+}
+
+@test "two settings files in one folder share the lock" {
+  # Fails if a run for another settings file in the folder takes its own lock, so its sweep can
+  # delete this run's staged file.
+  echo '{}' > "$SETTINGS"
+  echo '{}' > "$HOME/.claude/other.json"
+  local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  python3 -I "$here/hook.py" "$(dirname "$here")/blocked_folders.py" \
+    before-compare=wait:"$TEST_TMP/go" -- "$LIST" "$SETTINGS" > "$TEST_TMP/run1.out" 2>&1 &
+  first=$!
+  for _ in $(seq 100); do [ "$(calls before-compare)" -ge 1 ] && break; sleep 0.05; done
+  python3 -I "$here/hook.py" "$(dirname "$here")/blocked_folders.py" \
+    -- "$LIST" "$HOME/.claude/other.json" > "$TEST_TMP/run2.out" 2>&1 &
+  second=$!
+  for _ in $(seq 100); do [ "$(calls before-lock)" -ge 2 ] && break; sleep 0.05; done
+  sleep 0.5
+  [ "$(calls after-lock)" -eq 1 ] || { echo "the other file's run did not wait"; false; }
+  touch "$TEST_TMP/go"
+  wait "$first" || false
+  wait "$second" || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a record moved to another settings file claims nothing there" {
+  # Fails if a record names rules for one settings file and a run against another file acts on
+  # them, as when the settings link is pointed at another profile.
+  mkdir -p "$TEST_TMP/p1" "$TEST_TMP/p2"
+  echo '{}' > "$TEST_TMP/p1/settings.json"
+  echo "{\"permissions\": {\"deny\": [\"Read(/$DRIVE/Private A/**)\"]}}" > "$TEST_TMP/p2/settings.json"
+  ln -s "$TEST_TMP/p1/settings.json" "$SETTINGS"
+  bash "$SCRIPT" >/dev/null
+  rm "$SETTINGS"; ln -s "$TEST_TMP/p2/settings.json" "$SETTINGS"
+  : > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  grep -qF "Read(/$DRIVE/Private A/**)" "$TEST_TMP/p2/settings.json"
+}
+
+@test "a FIFO at the lock or at the settings during recovery is refused without hanging" {
+  # Fails if a FIFO at the lock path, or at the settings file while a pending claim exists, blocks
+  # the run.
+  echo '{}' > "$SETTINGS"
+  mkfifo "$HOME/.claude/blocked-folders.lock"
+  run python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["bash", sys.argv[1]], timeout=10).returncode)' "$SCRIPT"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"is not a regular file"* ]] || false
+  rm "$HOME/.claude/blocked-folders.lock"
+  printf '{"before": null, "after": "x", "device": 1, "inode": 2, "old": [], "rules": []}' > "$HOME/.claude/blocked-folders.pending"
+  rm "$SETTINGS"; mkfifo "$SETTINGS"
+  run python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["bash", sys.argv[1]], timeout=10).returncode)' "$SCRIPT"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"is not a regular file"* ]] || false
+}
+
+@test "a pending claim missing a field gives up every claim, without a traceback" {
+  # Fails if a valid-JSON pending file missing a field ends the run with a traceback, leaving it
+  # in place for every later run.
+  echo '{}' > "$SETTINGS"
+  bash "$SCRIPT" >/dev/null
+  printf '{"old": [], "rules": [], "device": 1, "inode": 2}' > "$HOME/.claude/blocked-folders.pending"
+  : > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [[ "$output" != *"Traceback"* ]] || false
+  [ ! -e "$HOME/.claude/blocked-folders.pending" ] || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
+@test "a list that is not a regular file is exit 1, and names no path" {
+  # Fails if a directory at the list path reads as a missing list (exit 2), or a message prints
+  # the list's path.
+  mkdir -p "$DRIVE/Cfg $MARK/list"
+  run bash "$SCRIPT" --list "$DRIVE/Cfg $MARK/list"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"error: the list is not a regular file; nothing changed"* ]] || false
+  [[ "$output" != *"$MARK"* ]] || false
+  run bash "$SCRIPT" --list "$DRIVE/Cfg $MARK/none"
+  [ "$status" -eq 2 ] || false
+  [[ "$output" != *"$MARK"* ]] || false
+}
+
+@test "Settings.json in another case shares settings.json's record" {
+  # Fails if a case variant of the default name, the same file on macOS, gets its own record.
+  echo '{}' > "$SETTINGS"
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  bash "$SCRIPT" --settings "$HOME/.claude/Settings.json" >/dev/null
+  [ -e "$STATE" ] || false
+  [ ! -e "$HOME/.claude/blocked-folders.Settings.json.rules" ] || false
+}
+
+@test "removing a duplicate is not reported as a folder leaving the list" {
+  # Fails if dropping the script's copy beside the user's says the rule is no longer listed.
+  echo '{}' > "$SETTINGS"
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  bash "$SCRIPT" >/dev/null
+  python3 -c 'import json,sys; p=sys.argv[1]; s=json.load(open(p)); s["permissions"]["deny"].append(sys.argv[2]); json.dump(s, open(p,"w"))' "$SETTINGS" "Read(/$DRIVE/Private A/**)"
+  run_script
+  [[ "$output" != *"no longer listed"* ]] || false
+}
+
+@test "the settings file keeps its group" {
+  # Fails if the replacement takes the folder's group instead of the file's own, which changes who
+  # its group bits admit.
+  other="$(id -G | tr ' ' '\n' | grep -vx "$(id -g)" | head -1)"
+  [ -n "$other" ] || skip "this user belongs to only one group"
+  echo '{}' > "$SETTINGS"
+  chgrp "$other" "$SETTINGS"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_gid)' "$SETTINGS")" = "$other" ] || false
 }
 
 @test "runs through a linked folder, as bootstrap installs it" {

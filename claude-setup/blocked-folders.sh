@@ -11,10 +11,11 @@
 # "Private folders" section of REFERENCE.md for what they do not cover.
 #
 # The work is in blocked_folders.py beside this script. Beside settings.json it keeps
-# blocked-folders.rules (the rules it owns), blocked-folders.pending (only while a write is in
-# progress) and blocked-folders.lock; another settings file gets its own set, named after it. If
-# settings.json changes while it runs, it starts again from the new content, up to three times.
-# Its output names a folder by its list line, never its path.
+# blocked-folders.rules (the rules it owns, for the settings file it names) and
+# blocked-folders.pending (only while a write is in progress); another settings file gets its own
+# pair, named after it. Every run in the folder takes blocked-folders.lock. If settings.json
+# changes while it runs, it starts again from the new content, up to three times. Its output
+# names a folder by its list line, never its path.
 #
 # Exit 0 done; 1 an input is unusable (nothing changed), or the settings were written but the
 # record was not (rerun); 2 no list; 3 the settings file kept changing (nothing changed, rerun);

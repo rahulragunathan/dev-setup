@@ -213,11 +213,14 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
 
 @test "settings this script cannot rewrite faithfully are refused" {
   # Fails if a value that does not survive a round trip is rewritten into something else.
-  for json in '{"x": 1e400, "deniedMcpServers": []}' '{"x": 1, "x": 2}' '{"x": NaN}'; do
+  for json in '{"x": 1e400, "deniedMcpServers": []}' '{"x": 1, "x": 2}' '{"x": NaN}' \
+    '{"x": 1e-400}' '{"x": 9007199254740993.0}'; do
     printf '%s\n' "$json" > "$SETTINGS"
     cp "$SETTINGS" "$TEST_TMP/before"
     run bash "$SCRIPT" data
     [ "$status" -eq 1 ] || { echo "accepted: $json"; false; }
+    [[ "$output" == *"cannot rewrite unchanged"* ]] || false
+    [[ "$output" != *"Traceback"* ]] || false
     cmp "$TEST_TMP/before" "$SETTINGS"
   done
 }
@@ -233,6 +236,42 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
   run python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["bash", sys.argv[1], "design"], timeout=10).returncode)' "$SCRIPT"
   [ "$status" -eq 0 ] || false
   [[ "$output" == *"warning: skipped a malformed manifest for design"* ]] || false
+}
+
+@test "a manifest's unrelated numbers do not stop its connectors" {
+  # Fails if the read-only manifest is held to the settings file's rewrite rules.
+  printf '{"version": 1e400, "mcpServers":{"pdf":{"command":"pdf"}}}\n' > "$SYNC/pdf-viewer/.mcp.json"
+  run bash "$SCRIPT" pdf-viewer
+  [ "$status" -eq 0 ] || false
+  denied | grep -qx 'plugin:pdf-viewer:pdf'
+}
+
+@test "a run with nothing to add needs no lock and writes nothing" {
+  # Fails if a no-op creates a lock file or needs a writable folder.
+  bash "$SCRIPT" data >/dev/null
+  rm -f "$HOME/.claude/deny-plugin-connectors.lock"
+  chmod 555 "$HOME/.claude"
+  run bash "$SCRIPT" data
+  chmod 755 "$HOME/.claude"
+  [ "$status" -eq 0 ] || false
+  [ ! -e "$HOME/.claude/deny-plugin-connectors.lock" ] || false
+}
+
+@test "a FIFO at the lock is refused without hanging" {
+  # Fails if a FIFO at the lock path blocks the run.
+  mkfifo "$HOME/.claude/deny-plugin-connectors.lock"
+  run python3 -c 'import subprocess,sys; sys.exit(subprocess.run(["bash", sys.argv[1], "data"], timeout=10).returncode)' "$SCRIPT"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"is not a regular file"* ]] || false
+}
+
+@test "an inherited CDPATH does not move the script's own folder" {
+  # Fails if the wrapper's cd follows CDPATH on a relative invocation and finds no module.
+  mkdir -p "$TEST_TMP/cdp/claude-setup"
+  run bash -c 'cd "$1" && CDPATH="$2" bash claude-setup/deny-plugin-connectors.sh data' _ \
+    "$(dirname "$(dirname "$SCRIPT")")" "$TEST_TMP/cdp"
+  [ "$status" -eq 0 ] || false
+  denied | grep -qx 'plugin:data:hex'
 }
 
 @test "runs through a linked folder, as bootstrap installs it" {

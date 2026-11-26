@@ -101,6 +101,66 @@ caller's umask and reading the mode with Python shipped in 1.2.0.)
 
 ---
 
+<a id="ki-12"></a>
+
+## KI-12 — the settings helpers trust every writer to the folders they use
+
+**Severity:** High
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def sidecar_paths(settings_path):`
+
+### What happens
+
+The helpers resolve paths by name each time they open a file. A process that can write to
+`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
+can swap a file or a link between two of those opens, so a check and the open that follows can
+see different files: the helper can then write to a different target and report success. Two
+config folders whose `settings.json` links into one folder also take different locks, so one run's
+stale-temp sweep there can delete the other's live temp file.
+
+### Example scenario
+
+A process that can write to `plugins/synced` relinks a plugin folder between the containment
+check and the manifest's open, so a manifest from elsewhere names what gets denied.
+
+### Notes for a fix
+
+Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
+can write to, and take the lock in the folder the settings file lives in.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 plan review and phase review pass 1, 2026-11-26.
+
+---
+
+<a id="ki-13"></a>
+
+## KI-13 — the settings helpers drop a settings file's ACL and extended attributes
+
+**Severity:** High
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(directory, data, info):`
+
+### What happens
+
+Both helpers write a new file and rename it over `settings.json`. They copy its permission bits
+and group, but not an ACL or extended attributes, so a file the user restricted with an ACL comes
+back readable by whoever its mode bits admit, with no message. A mode change made while they run
+is also undone.
+
+### Example scenario
+
+The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
+file that has only the mode bits.
+
+### Notes for a fix
+
+Copy ACLs and extended attributes onto the staged file, and include the mode in the final
+compare.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 1, 2026-11-26.
+
+---
+
 <a id="ki-03"></a>
 
 ## KI-03 — the private-folder helper still reports "no folders are blocked" when it cannot know
@@ -207,61 +267,3 @@ A later edit drops `-I` from the heredoc call that reads the target; every test 
 Exercise each of the three Python calls on its own, each with a planted module it really imports.
 
 **Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-skills 2.2.0 phase review pass 6, 2026-11-23.
-
----
-
-<a id="ki-12"></a>
-
-## KI-12 — the settings helpers trust every writer to the folders they use
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def sidecar_paths(settings_path):`
-
-### What happens
-
-The helpers resolve paths by name each time they open a file. A process that can write to
-`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
-can swap a file or a link between two of those opens, so a check and the open that follows can
-see different files. Two config folders whose `settings.json` links into one folder also take
-different locks, so one run's stale-temp sweep there can delete the other's live temp file.
-
-### Example scenario
-
-A process that can write to `plugins/synced` relinks a plugin folder between the containment
-check and the manifest's open, so a manifest from elsewhere names what gets denied.
-
-### Notes for a fix
-
-Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
-can write to, and take the lock in the folder the settings file lives in.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 plan review and phase review pass 1, 2026-11-26.
-
----
-
-<a id="ki-13"></a>
-
-## KI-13 — the settings helpers drop a settings file's ACL and extended attributes
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(directory, data, mode):`
-
-### What happens
-
-Both helpers write a new file and rename it over `settings.json`. They copy its permission bits,
-but not an ACL or extended attributes, and they read the mode when they read the file, so a mode
-change made while they run is undone.
-
-### Example scenario
-
-The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
-file that has only the mode bits.
-
-### Notes for a fix
-
-Copy ACLs and extended attributes onto the staged file, and include the mode in the final
-compare.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 1, 2026-11-26.

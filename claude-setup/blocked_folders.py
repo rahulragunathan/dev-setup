@@ -3,11 +3,18 @@
 Run by blocked-folders.sh as `python3 -I blocked_folders.py LIST SETTINGS`; see that script for
 the list's format and the exit codes.
 
-Output never holds a listed folder's path, or the settings or record path: a folder is named by
-its line in the list, and the files by what they are (KI-10).
+Output never holds a listed folder's path, or the list, settings or record path: a folder is named
+by its line in the list, and the files by what they are (KI-10).
+
+Ownership. The record holds the rules this script wrote, for one settings file it names. A claim
+is given up whenever the script cannot show it still holds: when the record names another file,
+when the rule is seen gone, and when an interrupted run left a claim that does not match the very
+file it staged. A rule given up stays in the settings as the user's. That over-blocks; it never
+removes a rule the user wrote.
 """
 import collections
 import contextlib
+import decimal
 import fcntl
 import hashlib
 import json
@@ -17,18 +24,24 @@ import re
 import stat
 import sys
 import tempfile
+import unicodedata
 
 # Characters a permission pattern reads as syntax. A folder whose path holds one would get a rule
 # that matches other paths too, so it is not blocked and the user is told which line it is on.
 PATTERN_CHARS = set("*?[]{}\\")
 # The rules rules_for() writes, with the folder's path in the group.
 RULE_SHAPE = re.compile(r"(?:Read|Edit)\(/(/.*)/\*\*\)")
+# The record's first line names the settings file its claims are for.
+RECORD_HEADER = "# settings: "
+# What current_state() reports for a file renamed away while it was read: never a real digest.
+SWAPPED = "swapped"
 # A file that keeps changing is left alone after this many tries.
 ATTEMPTS = 3
-# Temp files are named so a sweep can tell them from anything else in the folder.
+# Temp files are named so a sweep can tell them from anything else in the folder. mkstemp fills
+# in exactly eight characters from this set.
 TEMP_PREFIX = ".blocked-folders.tmp-"
 TEMP_SUFFIX = ".partial"
-TEMP_NAME = re.compile(re.escape(TEMP_PREFIX) + r"[A-Za-z0-9_]+" + re.escape(TEMP_SUFFIX))
+TEMP_NAME = re.compile(re.escape(TEMP_PREFIX) + r"[a-z0-9_]{8}" + re.escape(TEMP_SUFFIX))
 
 
 class Refused(Exception):
@@ -50,7 +63,8 @@ def rules_for(folder):
 
 
 def has_control(text):
-    return any(ord(c) < 0x20 or ord(c) == 0x7F or c in "\x85\u2028\u2029" for c in text)
+    # Cc is every C0 and C1 control and DEL; Zl and Zp are the Unicode line and paragraph breaks.
+    return any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in text)
 
 
 def folder_problem(path):
@@ -80,38 +94,45 @@ def is_managed(rule):
 
 
 def read_regular(path, role, missing_ok=False):
-    """The file's bytes, or None if it is absent and missing_ok. Refuses anything not a file.
+    """Return (bytes, stat of the open file), or (None, None) if absent and missing_ok.
 
-    The check comes first so a FIFO or a device never blocks the run.
+    The type is checked first, so a FIFO or a device never blocks the run, and checked again on
+    the open descriptor.
     """
     if not os.path.lexists(path):
         if missing_ok:
-            return None
+            return None, None
         raise Refused(1, f"error: {role} is missing; nothing changed")
     if not os.path.isfile(path):
         raise Refused(1, f"error: {role} is not a regular file; nothing changed")
     try:
-        with open(path, "rb") as f:
-            return f.read()
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
     except FileNotFoundError:
         if missing_ok:
-            return None
+            return None, None
         raise Refused(1, f"error: {role} is missing; nothing changed")
     except OSError:
         raise Refused(1, f"error: cannot read {role}; nothing changed")
+    with os.fdopen(fd, "rb") as f:
+        info = os.fstat(f.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise Refused(1, f"error: {role} is not a regular file; nothing changed")
+        return f.read(), info
 
 
 def read_folders(list_path):
     """Return ([(list line, folder)], [warning]): each folder once, normalised, by file line."""
+    data, _ = read_regular(list_path, "the list")
     try:
-        text = read_regular(list_path, "the list").decode("utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
         raise Refused(1, "error: the list is not UTF-8 text; nothing changed")
     folders, warnings, seen = [], [], set()
     # Only \n ends a line, as in an editor; splitlines() would also split on Unicode separators.
     for number, raw in enumerate(text.split("\n"), start=1):
-        # Drops the \r of a CRLF line, and spaces and tabs at either end.
-        line = raw.strip(" \t\r")
+        # The \r of a CRLF line, and spaces at either end, are not part of the path. A tab is: it
+        # is a control character, so the line is refused rather than quietly changed.
+        line = raw.rstrip("\r").strip(" ")
         if not line or line.startswith("#"):
             continue
         # A relative or ~ path would make a rule that matches nothing, so blocking would look done.
@@ -136,7 +157,8 @@ def read_folders(list_path):
 def strict_json(data, role):
     """Parse JSON that this script can write back unchanged, or refuse.
 
-    deny_plugin_connectors.py holds a copy of this parser; a fix to one belongs in both.
+    A number must come back as the same value: no overflow, underflow or rounding. deny_plugin_
+    connectors.py holds a copy of this parser; a fix to one belongs in both.
     """
 
     def no_duplicates(pairs):
@@ -145,10 +167,10 @@ def strict_json(data, role):
             raise ValueError("duplicate key")
         return dict(pairs)
 
-    def finite(text):
+    def exact(text):
         number = float(text)
-        if not math.isfinite(number):
-            raise ValueError("number out of range")
+        if not math.isfinite(number) or decimal.Decimal(text) != decimal.Decimal(repr(number)):
+            raise ValueError("number does not round-trip")
         return number
 
     def no_constant(name):
@@ -156,15 +178,15 @@ def strict_json(data, role):
 
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=no_duplicates,
-                          parse_float=finite, parse_constant=no_constant)
+                          parse_float=exact, parse_constant=no_constant)
     except (ValueError, RecursionError):
         raise Refused(1, f"error: {role} is not valid JSON this script can rewrite (a repeated "
-                         "key, a number out of range, or too deep); nothing changed")
+                         "key, a number that would change, or too deep); nothing changed")
 
 
 def read_settings(target):
-    """Return (bytes or None if absent, parsed settings, mode or None)."""
-    snapshot = read_regular(target, "the settings file", missing_ok=True)
+    """Return (bytes or None if absent, parsed settings, stat of the file read or None)."""
+    snapshot, info = read_regular(target, "the settings file", missing_ok=True)
     if snapshot is None:
         return None, {}, None
     settings = strict_json(snapshot, "the settings file")
@@ -172,28 +194,46 @@ def read_settings(target):
     if not isinstance(permissions, dict) or not isinstance(permissions.get("deny", []), list):
         raise Refused(1, "error: the settings file has no usable permissions.deny list; "
                          "nothing changed")
-    # Permission bits only: a replacement never inherits setuid, setgid or sticky bits.
-    return snapshot, settings, stat.S_IMODE(os.stat(target).st_mode) & 0o777
+    return snapshot, settings, info
 
 
-def read_managed(state_path):
-    """The rules the last run wrote, or None when there is no record at all.
+def read_managed(state_path, target, default_name):
+    """Return (claims, warnings to report). Claims are None when there is no record file at all,
+    and an empty set when the record claims nothing here.
 
     A line this script could never have written is never treated as its own, so a substituted
-    record cannot make it remove a rule the user wrote.
+    record cannot make it remove a rule the user wrote. A record for another settings file claims
+    nothing here. A record from before records named their file counts only for settings.json.
     """
-    data = read_regular(state_path, "the ownership record", missing_ok=True)
+    data, _ = read_regular(state_path, "the ownership record", missing_ok=True)
     if data is None:
-        return None
+        return None, []
     try:
-        lines = {line for line in data.decode("utf-8").split("\n") if line.strip()}
+        lines = [line for line in data.decode("utf-8").split("\n") if line.strip()]
     except UnicodeDecodeError:
         raise Refused(1, "error: the ownership record is not UTF-8 text; nothing changed")
-    rules = {r for r in lines if is_managed(r)}
-    if len(rules) < len(lines):
-        print(f"warning: the ownership record holds {len(lines) - len(rules)} lines this script "
-              "never writes; they are not treated as its own")
-    return rules
+    header = lines[0][len(RECORD_HEADER):] if lines and lines[0].startswith(RECORD_HEADER) else None
+    body = lines[1:] if header is not None else lines
+    for_another_file = header is not None and header != target
+    legacy_for_another_file = header is None and not default_name
+    if for_another_file or legacy_for_another_file:
+        return set(), ["warning: the ownership record is for another settings file; its rules are "
+                       "kept as yours"]
+    rules, invalid = set(), 0
+    for line in body:
+        if is_managed(line):
+            rules.add(line)
+        else:
+            invalid += 1
+    warnings = []
+    if invalid:
+        warnings.append(f"warning: the ownership record holds {invalid} lines this script never "
+                        "writes; they are not treated as its own")
+    return rules, warnings
+
+
+def record_text(target, rules):
+    return "".join([RECORD_HEADER + target + "\n"] + [r + "\n" for r in rules])
 
 
 def reconcile(deny, claims, wanted):
@@ -214,13 +254,19 @@ def reconcile(deny, claims, wanted):
     return users_own + managed_now, managed_now
 
 
-def stage(directory, data, mode):
-    """Write data to a temp file in directory. Returns (temp path, (device, inode))."""
+def stage(directory, data, info):
+    """Write data to a temp file in directory. Returns (temp path, (device, inode)).
+
+    mkstemp makes the file 0600 with the folder's group; a replacement keeps the permission bits
+    and the group of the file it replaces (info), never setuid, setgid or sticky bits.
+    """
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=TEMP_PREFIX, suffix=TEMP_SUFFIX)
     try:
-        # mkstemp makes the file 0600; a replacement keeps the mode of the file it replaces.
-        if mode is not None:
-            os.fchmod(fd, mode)
+        if info is not None:
+            os.fchmod(fd, stat.S_IMODE(info.st_mode) & 0o777)
+            # Allowed only for a group this user is in; otherwise the folder's group stays.
+            with contextlib.suppress(PermissionError):
+                os.fchown(fd, -1, info.st_gid)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
             identity = os.fstat(f.fileno())
@@ -230,14 +276,10 @@ def stage(directory, data, mode):
     return tmp, (identity.st_dev, identity.st_ino)
 
 
-def write_atomically(path, text):
-    # Write beside the target and rename, so a crash never leaves a half-written file.
-    directory = os.path.dirname(path) or "."
-    try:
-        mode = stat.S_IMODE(os.stat(path).st_mode) & 0o777
-    except FileNotFoundError:
-        mode = None
-    tmp, _ = stage(directory, text.encode("utf-8"), mode)
+def write_atomically(path, text, role):
+    """Replace path with text through a temp file, so a crash never leaves it half-written."""
+    _, info = read_regular(path, role, missing_ok=True)
+    tmp, _ = stage(os.path.dirname(path) or ".", text.encode("utf-8"), info)
     try:
         os.replace(tmp, path)
     except BaseException:
@@ -255,79 +297,92 @@ def sha256(data):
 
 
 def current_state(target):
-    """(SHA-256 or None, (device, inode) or None) of the settings file now."""
-    try:
-        with open(target, "rb") as f:
-            info = os.fstat(f.fileno())
-            return sha256(f.read()), (info.st_dev, info.st_ino)
-    except FileNotFoundError:
+    """(SHA-256 or None, (device, inode) or None) of the file at the settings path now.
+
+    The identity is taken from the open file and checked again against the path, so a file that
+    an editor renamed away while it was read never counts as current.
+    """
+    data, info = read_regular(target, "the settings file", missing_ok=True)
+    if data is None:
         return None, None
+    with contextlib.suppress(FileNotFoundError):
+        now = os.stat(target)
+        if (now.st_dev, now.st_ino) == (info.st_dev, info.st_ino):
+            return sha256(data), (info.st_dev, info.st_ino)
+    return SWAPPED, None
 
 
 def recover(pending_path, state_path, target):
     """Settle the record of a run that stopped part-way through publishing.
 
-    The pending file holds the SHA-256 of the settings before and after that run's write, the
-    file it staged, the rules it claimed before (`old`) and the rules it meant to claim (`rules`).
-    If the settings are the very file it wrote, its claims stand. If they are still the bytes it
-    read, its old claims stand. Otherwise someone changed the file since, so only a rule claimed
-    both before and after stays claimed; every other rule is treated as the user's. A pending file
-    that cannot be read gives up every claim. Either way the result over-blocks; it never removes
-    a rule the user wrote.
+    The pending file names the file that run read and the file it staged, each with its SHA-256.
+    If the settings are the very file it staged, its rename landed and its new claims stand. If
+    they are still the very file it read, the rename never happened and the record, untouched,
+    stands. Anything else (the old bytes in another file, a pending file that cannot be read)
+    gives up every claim: the script cannot show who wrote what is there.
     """
-    data = read_regular(pending_path, "the pending claim", missing_ok=True)
+    data, _ = read_regular(pending_path, "the pending claim", missing_ok=True)
     if data is None:
-        return
+        return []
     try:
         pending = json.loads(data.decode("utf-8"))
-        old, new = pending["old"], pending["rules"]
-        if not all(isinstance(r, str) and is_managed(r) for r in old + new):
-            raise ValueError("not a managed rule")
-        written = [pending["device"], pending["inode"]]
+        rules, after, before = pending["rules"], pending["after"], pending["before"]
+        written = tuple(pending["staged"])
+        # read is null when the settings file did not exist; then the rename either landed or it
+        # did not, and only the staged file can show which.
+        read = None if pending["read"] is None else tuple(pending["read"])
+        valid = (isinstance(rules, list) and all(is_managed(r) for r in rules)
+                 and isinstance(after, str) and (before is None or isinstance(before, str))
+                 and len(written) == 2 and all(isinstance(n, int) for n in written)
+                 and (read is None or len(read) == 2 and all(isinstance(n, int) for n in read)))
     except (ValueError, KeyError, TypeError, RecursionError):
-        claims = []
-    else:
-        digest, identity = current_state(target)
-        if digest == pending["after"] and identity is not None and list(identity) == written:
-            claims = new
-        elif digest == pending["before"]:
-            claims = old
-        else:
-            claims = [r for r in old if r in new]
-    write_atomically(state_path, "".join(r + "\n" for r in claims))
+        valid = False
+    now = current_state(target)
+    if valid and read is not None and now == (before, read):
+        os.unlink(pending_path)
+        return ["warning: an earlier run was interrupted before it wrote the settings file; "
+                "nothing of it landed"]
+    claims = rules if valid and now == (after, written) else []
+    write_atomically(state_path, record_text(target, claims), "the ownership record")
     os.unlink(pending_path)
-    print("warning: an earlier run was interrupted; the record now claims only rules this script "
-          "can show it wrote, and any other rule is kept as yours")
+    return ["warning: an earlier run was interrupted; the record keeps only claims this script can "
+            "show it made, and any other rule is kept as yours"]
 
 
-def sweep_stale_temps(directories):
+def sweep_stale_temps(directories, live):
     """Delete temp files a stopped run left; they can hold a copy of the settings.
 
     Only this script makes files with that name, and the caller holds the lock, so no live run is
-    using one.
+    using one. A live input that happens to match the name is never touched.
     """
     for directory in directories:
-        if os.path.isdir(directory):
-            for name in os.listdir(directory):
-                if TEMP_NAME.fullmatch(name):
-                    discard(os.path.join(directory, name))
+        if not os.path.isdir(directory):
+            continue
+        for name in os.listdir(directory):
+            path = os.path.join(directory, name)
+            if TEMP_NAME.fullmatch(name) and os.path.realpath(path) not in live:
+                discard(path)
 
 
-def publish(target, snapshot, data, mode, pending_path, state_path, claims, managed_now):
+def publish(paths, snapshot, data, info, managed_now):
     """Replace the settings file with data if it still holds snapshot. Returns False if it changed.
 
     The claim is written first, tied to the exact file staged for the rename, so recover() can tell
     a write that landed from one that never happened. The compare comes last before the rename.
     """
-    tmp, identity = stage(os.path.dirname(target) or ".", data, mode)
+    settings_path, target, state_path, pending_path = paths
+    tmp, identity = stage(os.path.dirname(target) or ".", data, info)
     try:
+        expected = sha256(snapshot)
+        read = [info.st_dev, info.st_ino] if info is not None else None
         write_atomically(pending_path, json.dumps({
-            "before": sha256(snapshot), "after": sha256(data),
-            "device": identity[0], "inode": identity[1],
-            "old": sorted(claims), "rules": managed_now}))
+            "before": expected, "read": read, "after": sha256(data),
+            "staged": list(identity), "rules": managed_now}), "the pending claim")
         checkpoint("after-pending")
         checkpoint("before-compare")
-        if current_state(target)[0] != sha256(snapshot):
+        # The settings link must still lead to the same file, and that file must still hold
+        # what was read.
+        if os.path.realpath(settings_path) != target or current_state(target)[0] != expected:
             os.unlink(pending_path)
             discard(tmp)
             return False
@@ -337,12 +392,16 @@ def publish(target, snapshot, data, mode, pending_path, state_path, claims, mana
         raise
     checkpoint("after-settings")
     try:
-        write_atomically(state_path, "".join(r + "\n" for r in managed_now))
-        os.unlink(pending_path)
-    except OSError:
+        write_atomically(state_path, record_text(target, managed_now), "the ownership record")
+    except (OSError, Refused):
         # The pending file stays, so the next run can settle the record.
         raise Refused(1, "error: the settings file was updated, but the ownership record could "
                          "not be written; rerun to settle it")
+    try:
+        os.unlink(pending_path)
+    except OSError:
+        raise Refused(1, "error: the settings file and the ownership record were updated, but the "
+                         "pending claim could not be removed; rerun to clear it")
     return True
 
 
@@ -357,7 +416,7 @@ def report(folders, deny, new_deny):
         elif isinstance(r, str):
             removed += 1
     if removed:
-        lines.append(f"removed: {removed} rules no longer listed")
+        lines.append(f"removed: {removed} rules this script had written")
     added = [r for r in new_deny if r not in deny]
     for number, folder in folders:
         count = sum(1 for r in rules_for(folder) if r in added)
@@ -367,14 +426,18 @@ def report(folders, deny, new_deny):
 
 
 def sidecar_paths(settings_path):
-    """The record, pending claim and lock for a settings file, beside the path it was given.
+    """The record and pending claim for a settings file, and the folder's lock.
 
-    Each settings file has its own, so a run against another file never shares the default's.
+    Each settings file has its own record and pending claim, so a run against another file never
+    shares the default's. settings.json, in any case, keeps the names it has always had. Every run
+    in the folder takes the one lock, since they share the folder's temp files.
     """
     config_dir = os.path.dirname(settings_path) or "."
     name = os.path.basename(settings_path)
-    stem = "blocked-folders" if name == "settings.json" else f"blocked-folders.{name}"
-    return [os.path.join(config_dir, stem + suffix) for suffix in (".rules", ".pending", ".lock")]
+    default = name.casefold() == "settings.json"
+    stem = "blocked-folders" if default else f"blocked-folders.{name}"
+    return (os.path.join(config_dir, stem + ".rules"), os.path.join(config_dir, stem + ".pending"),
+            os.path.join(config_dir, "blocked-folders.lock"), default)
 
 
 def distinct(paths):
@@ -393,10 +456,20 @@ def distinct(paths):
     return True
 
 
+def open_lock(lock_path):
+    """Open the lock file for flock, refusing anything that is not a regular file."""
+    if os.path.lexists(lock_path) and not os.path.isfile(lock_path):
+        raise Refused(1, "error: the lock beside the settings file is not a regular file; "
+                         "nothing changed")
+    fd = os.open(lock_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NONBLOCK, 0o600)
+    return os.fdopen(fd, "a")
+
+
 def run(list_path, settings_path):
-    # JSON has no comments, so the rules this script owns are recorded beside the settings file
-    # it was given, with the pending claim and the lock, all named after that file.
-    state_path, pending_path, lock_path = sidecar_paths(settings_path)
+    # JSON has no comments, so the rules this script owns are recorded beside the settings file it
+    # was given. The record and the pending claim are named after that file; the lock is the
+    # folder's.
+    state_path, pending_path, lock_path, default_name = sidecar_paths(settings_path)
     config_dir = os.path.dirname(settings_path) or "."
     # The settings file itself is resolved, so a link to it is written through, not replaced.
     target = os.path.realpath(settings_path)
@@ -404,39 +477,48 @@ def run(list_path, settings_path):
         raise Refused(1, "error: the list, the settings file and the files kept beside it must be "
                          "different files; nothing changed")
     # A missing list changes nothing, so deleting it by accident never quietly unblocks a folder.
-    if not os.path.isfile(list_path):
-        raise Refused(2, f"not set up: no list at {list_path}; no folders are blocked")
+    # Its path is not printed: it can sit under a private folder.
+    if not os.path.lexists(list_path):
+        raise Refused(2, "not set up: no list at the list path; no folders are blocked")
 
     os.makedirs(config_dir, exist_ok=True)
+    notes = []
+    checkpoint("before-lock")
     # Two runs at once could each read the record before the other writes it. Only this script
     # takes the lock; other writers to the settings file are caught by the compare in publish().
-    with open(lock_path, "a") as lock:
+    with open_lock(lock_path) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        checkpoint("after-lock")
         # The list is read under the lock, so a run never applies a list that changed while it
         # waited.
         folders, warnings = read_folders(list_path)
         wanted = [r for _, folder in folders for r in rules_for(folder)]
-        sweep_stale_temps({config_dir, os.path.dirname(target)})
-        recover(pending_path, state_path, target)
-        managed_before = read_managed(state_path)
-        claims = None
+        live = {os.path.realpath(p) for p in (list_path, target, state_path, pending_path)}
+        sweep_stale_temps({config_dir, os.path.dirname(target)}, live)
+        notes += recover(pending_path, state_path, target)
+        managed_before, record_notes = read_managed(state_path, target, default_name)
+        notes += record_notes
+        claims = sorted(managed_before or ())
         for _ in range(ATTEMPTS):
-            snapshot, settings, mode = read_settings(target)
+            snapshot, settings, info = read_settings(target)
             deny = list(settings.get("permissions", {}).get("deny", []))
-            if claims is None:
-                # Read once, against the first read: a claim to a rule already gone is dropped,
-                # and a wanted rule the user adds mid-run stays the user's.
-                claims = [r for r in sorted(managed_before or ()) if r in deny]
+            # A claim to a rule seen gone on any read is given up, and the record says so at
+            # once, so a rule the user writes back later is never removed as the script's.
+            present = [r for r in claims if r in deny]
+            if present != claims:
+                claims = present
+                write_atomically(state_path, record_text(target, claims), "the ownership record")
             new_deny, managed_now = reconcile(deny, claims, wanted)
             if new_deny == deny:
                 # Nothing to change in the settings, so nothing is written over them, whatever
                 # their formatting, and a busy file never blocks the run.
-                if managed_before is None or set(managed_now) != managed_before:
-                    write_atomically(state_path, "".join(r + "\n" for r in managed_now))
+                if managed_before is None or set(managed_now) != set(claims):
+                    write_atomically(state_path, record_text(target, managed_now),
+                                     "the ownership record")
                 break
             settings.setdefault("permissions", {})["deny"] = new_deny
             data = (json.dumps(settings, indent=2, allow_nan=False) + "\n").encode("utf-8")
-            if publish(target, snapshot, data, mode, pending_path, state_path, claims,
+            if publish((settings_path, target, state_path, pending_path), snapshot, data, info,
                        managed_now):
                 break
         else:
@@ -444,7 +526,7 @@ def run(list_path, settings_path):
                              "rerun")
 
     # Reported only now, so a refused run never says what it did not do.
-    for line in warnings:
+    for line in notes + warnings:
         print(line)
     if not folders:
         print("warning: the list is empty; no folders are blocked")
