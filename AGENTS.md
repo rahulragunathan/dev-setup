@@ -23,19 +23,17 @@ is gone otherwise; the covering line at the top of
 that grants or limits an authorization, stays whole. The 1.0.0 split had deferred this cut until
 the skills held the procedures.
 
-**The settings helpers compare and retry; they do not lock out other writers (2.0.0).** Claude
+**The settings helpers compare and retry; they do not lock out other writers (1.4.0).** Claude
 Code and editors write `settings.json` too and honour no lock, so each helper compares the file
-with what it read just before replacing it, and starts again from the new content. The locks bind
-only runs of the helpers. The guarantee covers edits visible at the settings path before the final
-compare; an editor writing through a file it opened earlier needs that editor's cooperation.
+with what it read just before replacing it, and starts again from the new content. The lock in
+`blocked_folders.py` binds only runs of that script. It writes the settings, then its record; a
+run that stops between them leaves its new rules unrecorded, which only over-blocks.
 
-**`blocked-folders` only adds rules (2.0.0).** It used to remove the rules of a folder taken off
-the list, tracking which rules it owned. Three review passes on that tracking each found new ways
-for it to remove a rule the user wrote: a backup restored mid-recovery, a settings link pointed at
-another profile, case aliases, edits between two reads. Ownership cannot be proven while other
-programs write the same file, so removal went and the user removes leftover rules by hand. A
-leftover rule only over-blocks. The record now only counts leftovers, so a wrong record miscounts
-and harms nothing.
+**Ownership recovery was tried and cut (1.4.0).** Four external review passes on a pending claim,
+recovery branches, record headers and staging folders each found new rare ways for them to remove
+a rule the user wrote, and each fix added machinery the next pass attacked. The happy path never
+needed them. The one case the simple order gets wrong needs a crash between the two writes and
+then a hand-written copy of an old rule (KI-15).
 
 **claude-setup lives here, not in its own repo.** It was the only setup skill that installs the
 standards, so it moved beside them. Its history up to v3.1.0 stays in the archived

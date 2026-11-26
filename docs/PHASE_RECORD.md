@@ -19,24 +19,22 @@ appended. When no phase is in flight the body is the single line `No phase in fl
 | Branched from | `origin/main` at `1b698fd` |
 | Started | 2026-11-26 |
 | `PR` | 8 |
-| Release | v2.0.0 |
+| Release | v1.4.0 |
 
 `squash` is the first allowed method in the order squash, rebase, merge. The plan lives in
 `~/.claude/plans/2026-11-26-settings-helpers-plan.md`, its design in
 `~/.claude/plans/2026-11-26-settings-helpers-design.md`.
 
 **What landed.** KI-09, KI-10 and KI-11 fixed in claude-setup's two settings helpers, whose
-Python moved into modules, with the input checks the plan review asked for; a standards rule that
-keeps Python longer than a couple of lines out of shell scripts; KI-12 filed. Deviations from the
-plan: `install-link.sh` kept its two-line Python, now a `python3 -I` one-liner, since the new rule
-allows that; the KI-09 tests plant a `sitecustomize.py` on `PYTHONPATH`, which every call site
-would import without `-I`, since a script run as a file puts its own folder on the path, not the
-working folder; and both helpers now clear the temp files a stopped run left. The phase review's
-first pass reworked the pending claim (before and after hashes and the staged file's identity),
-the per-copy reconcile, the sidecar names and the input checks; KI-12 was narrowed and KI-13 filed.
-The second pass cut recovery back to proof only (the very file staged, or the very file read),
-narrowed claims on every read, bound the record to its settings file, and moved to one lock per
-folder; KI-12 and KI-13 were re-rated High. The third pass still found new ways for that
-ownership tracking to remove a user's rule, so on the user's choice `blocked-folders` stopped
-removing rules at all: it only adds them and counts leftovers. That drop of behaviour makes the
-release 2.0.0. The pending claim, recovery and record header went with it.
+Python moved into modules, with input checks; a standards rule that keeps Python longer than a
+couple of lines out of shell scripts. Deviations from the plan: `install-link.sh` kept its two-line
+Python, now a `python3 -I` one-liner, since the new rule allows that; the KI-09 tests plant a
+`sitecustomize.py` on `PYTHONPATH`, since a script run as a file puts its own folder on the path,
+not the working folder.
+
+**The review loop.** Four external passes on an ownership-recovery protocol (pending claims,
+recovery branches, record headers, a staging folder) each found new rare edge cases, and a
+redesign to add-only was tried and reversed at the user's request. The user then chose to cut back
+to the code before the loop (`cf99702`) less the pending claim: the settings are written before the
+record, and the known limit is KI-15. KI-12 to KI-14 were filed, all Low until the triage change
+re-rates them. The final pass on the whole phase pilots that triage.

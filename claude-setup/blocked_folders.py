@@ -3,32 +3,24 @@
 Run by blocked-folders.sh as `python3 -I blocked_folders.py LIST SETTINGS`; see that script for
 the list's format and the exit codes.
 
-Output never holds a listed folder's path, or the list, settings or record path: a folder is named
-by its line in the list, and the files by what they are (KI-10).
-
-The script only adds rules; it never removes one. Removal would need proof that a rule is still
-the script's own, and while Claude Code and editors also write settings.json no such proof holds.
-A rule left by a folder no longer listed only over-blocks, which is the safe direction, and the
-script reports how many there are so the user can remove them by hand. The record it keeps beside
-the settings file serves that report and nothing else, so a wrong record can only miscount.
+Output never holds a listed folder's path, or the settings or record path: a folder is named by
+its line in the list, and the files by what they are (KI-10).
 """
 import contextlib
-import decimal
 import fcntl
+import glob
 import json
-import math
 import os
 import re
 import stat
 import sys
 import tempfile
-import unicodedata
 
 # Characters a permission pattern reads as syntax. A folder whose path holds one would get a rule
 # that matches other paths too, so it is not blocked and the user is told which line it is on.
 PATTERN_CHARS = set("*?[]{}\\")
-# The rules rules_for() writes, with the folder's path in the group.
-RULE_SHAPE = re.compile(r"(?:Read|Edit)\(/(/.*)/\*\*\)")
+# The only lines the record may hold: the rules rules_for() writes.
+MANAGED_RULE = re.compile(r"(Read|Edit)\(//.+/\*\*\)")
 # A file that keeps changing is left alone after this many tries.
 ATTEMPTS = 3
 
@@ -41,10 +33,6 @@ class Refused(Exception):
         self.code = code
 
 
-class Changed(Exception):
-    """The file changed while it was read; the attempt starts again."""
-
-
 def checkpoint(stage):
     """A named point in a run. Does nothing; a test harness replaces it to act at that point."""
 
@@ -55,87 +43,36 @@ def rules_for(folder):
     return [f"Read(/{folder}/**)", f"Edit(/{folder}/**)"]
 
 
-def has_control(text):
-    # Cc is every C0 and C1 control and DEL; Zl and Zp are the Unicode line and paragraph breaks.
-    return any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in text)
-
-
-def folder_problem(path):
-    """Why a path cannot have a rule, or None."""
-    if PATTERN_CHARS & set(path):
-        return "its path holds a pattern character"
-    if has_control(path):
-        return "its path holds a control character"
-    # .. is not collapsed: through a link it can name a different folder than it reads as.
-    if ".." in path.split("/"):
-        return "its path holds a .. segment"
-    return None
-
-
-def normalise(line):
-    # normpath drops . segments and doubled or trailing slashes; a leading // stays one /.
-    return "/" + os.path.normpath(line).lstrip("/")
-
-
-def read_regular(path, role, missing_ok=False):
-    """Return (bytes, stat of the open file), or (None, None) if absent and missing_ok.
-
-    The type is checked first, so a FIFO or a device never blocks the run, and checked again on
-    the open descriptor. Changed is raised if the file changed while it was read.
-    """
-    if not os.path.lexists(path):
-        if missing_ok:
-            return None, None
-        raise Refused(1, f"error: {role} is missing; nothing changed")
-    if not os.path.isfile(path):
-        raise Refused(1, f"error: {role} is not a regular file; nothing changed")
-    try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-    except FileNotFoundError:
-        if missing_ok:
-            return None, None
-        raise Refused(1, f"error: {role} is missing; nothing changed")
-    except OSError:
-        raise Refused(1, f"error: cannot read {role}; nothing changed")
-    with os.fdopen(fd, "rb") as f:
-        before = os.fstat(f.fileno())
-        if not stat.S_ISREG(before.st_mode):
-            raise Refused(1, f"error: {role} is not a regular file; nothing changed")
-        checkpoint("during-read")
-        data = f.read()
-        after = os.fstat(f.fileno())
-    if (before.st_mtime_ns, before.st_ctime_ns, before.st_size) != \
-            (after.st_mtime_ns, after.st_ctime_ns, after.st_size):
-        raise Changed()
-    return data, after
-
-
 def read_folders(list_path):
     """Return ([(list line, folder)], [warning]): each folder once, normalised, by file line."""
-    data, _ = read_regular(list_path, "the list")
     try:
-        text = data.decode("utf-8")
+        with open(list_path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
     except UnicodeDecodeError:
         raise Refused(1, "error: the list is not UTF-8 text; nothing changed")
     folders, warnings, seen = [], [], set()
-    # Only \n ends a line, as in an editor; splitlines() would also split on Unicode separators.
-    for number, raw in enumerate(text.split("\n"), start=1):
-        # One \r ending a CRLF line, and spaces at either end, are not part of the path. Any other
-        # \r, or a tab, is a control character, so the line is refused rather than quietly changed.
-        line = (raw[:-1] if raw.endswith("\r") else raw).strip(" ")
+    for number, raw in enumerate(lines, start=1):
+        # strip() also drops the \r of a CRLF line and trailing spaces.
+        line = raw.strip()
         if not line or line.startswith("#"):
             continue
         # A relative or ~ path would make a rule that matches nothing, so blocking would look done.
         if not line.startswith("/"):
             warnings.append(f"warning: skipped list line {number}, not an absolute path")
             continue
-        problem = folder_problem(line)
-        if problem:
-            warnings.append(f"warning: list line {number} not blocked: {problem}")
+        # A NUL or other control character cannot be in a rule, and would crash a later check.
+        if any(ord(c) < 0x20 or ord(c) == 0x7F for c in line):
+            warnings.append(f"warning: list line {number} not blocked: its path holds a control "
+                            "character")
             continue
-        folder = normalise(line)
+        if PATTERN_CHARS & set(line):
+            warnings.append(f"warning: list line {number} not blocked: its path holds a pattern "
+                            "character")
+            continue
+        # normpath drops ., .. and doubled or trailing slashes; a leading // stays one /.
+        folder = "/" + os.path.normpath(line).lstrip("/")
         if folder == "/":
-            # A rule for the whole disk would block everything.
+            # A rule for the whole disk would block everything, and no record line can hold it.
             warnings.append(f"warning: skipped list line {number}, the root folder")
             continue
         if folder not in seen:
@@ -144,80 +81,80 @@ def read_folders(list_path):
     return folders, warnings
 
 
-def strict_json(data, role):
-    """Parse JSON that this script can write back unchanged, or refuse.
-
-    A number must come back as the same value: no overflow, underflow or rounding.
-    deny_plugin_connectors.py holds a copy of this parser; a fix to one belongs in both.
-    """
-
-    def no_duplicates(pairs):
-        keys = [k for k, _ in pairs]
-        if len(keys) != len(set(keys)):
-            raise ValueError("duplicate key")
-        return dict(pairs)
-
-    def exact(text):
-        try:
-            number = float(text)
-            same = math.isfinite(number) and decimal.Decimal(text) == decimal.Decimal(repr(number))
-        except decimal.InvalidOperation:
-            same = False
-        if not same:
-            raise ValueError("number does not round-trip")
-        return number
-
-    def no_constant(name):
-        raise ValueError(f"{name} is not JSON")
-
+def read_settings(settings_path):
+    """Return (bytes or None if absent, parsed settings). Refuses anything it must not write over."""
+    # A broken settings file disables every setting in it, so never write over one.
+    if os.path.lexists(settings_path) and not os.path.isfile(settings_path):
+        raise Refused(1, "error: the settings file is not a regular file; nothing changed")
     try:
-        return json.loads(data.decode("utf-8"), object_pairs_hook=no_duplicates,
-                          parse_float=exact, parse_constant=no_constant)
-    except (ValueError, RecursionError):
-        raise Refused(1, f"error: {role} is not valid JSON this script can rewrite (a repeated "
-                         "key, a number that would change, or too deep); nothing changed")
-
-
-def read_settings(target):
-    """Return (bytes or None if absent, parsed settings, stat of the file read or None)."""
-    snapshot, info = read_regular(target, "the settings file", missing_ok=True)
-    if snapshot is None:
-        return None, {}, None
-    settings = strict_json(snapshot, "the settings file")
-    permissions = settings.get("permissions", {}) if isinstance(settings, dict) else None
-    if not isinstance(permissions, dict) or not isinstance(permissions.get("deny", []), list):
-        raise Refused(1, "error: the settings file has no usable permissions.deny list; "
-                         "nothing changed")
-    return snapshot, settings, info
-
-
-def read_record(state_path):
-    """The rules earlier runs added, as far as the record says. Used only to report leftovers."""
-    data, _ = read_regular(state_path, "the record", missing_ok=True)
-    if data is None:
-        return set()
+        with open(settings_path, "rb") as f:
+            snapshot = f.read()
+    except FileNotFoundError:
+        return None, {"permissions": {"deny": []}}
+    except OSError:
+        raise Refused(1, "error: cannot read the settings file; nothing changed")
     try:
-        return {line for line in data.decode("utf-8").split("\n") if RULE_SHAPE.fullmatch(line)}
+        settings = json.loads(snapshot.decode("utf-8"))
+    except ValueError:
+        raise Refused(1, "error: the settings file is not valid JSON; nothing changed")
+    unusable = Refused(1, "error: the settings file has no usable permissions.deny list; "
+                          "nothing changed")
+    if not isinstance(settings, dict):
+        raise unusable
+    permissions = settings.setdefault("permissions", {})
+    if not isinstance(permissions, dict) or not isinstance(permissions.setdefault("deny", []), list):
+        raise unusable
+    return snapshot, settings
+
+
+def read_managed(state_path):
+    """The rules the last run wrote, or None when there is no record at all."""
+    try:
+        with open(state_path, encoding="utf-8") as f:
+            rules = {line.rstrip("\n") for line in f if line.strip()}
+    except FileNotFoundError:
+        return None
     except UnicodeDecodeError:
-        raise Refused(1, "error: the record is not UTF-8 text; nothing changed")
+        raise Refused(1, "error: the ownership record is not UTF-8 text; nothing changed")
+    except OSError:
+        raise Refused(1, "error: cannot read the ownership record; nothing changed")
+    # A rule this script never writes must never be removed as one of its own.
+    if any(not MANAGED_RULE.fullmatch(r) for r in rules):
+        raise Refused(1, "error: the ownership record holds a line this script never writes; "
+                         "nothing changed")
+    return rules
 
 
-def stage(staging, data, info):
-    """Write data to a temp file in the staging folder. Returns its path.
+def reconcile(deny, managed_before, wanted):
+    """Drop what the last run wrote, then add the wanted rules. Returns (new deny, managed now).
 
-    The file stays 0600 until it has the group of the file it replaces (info); only then does it
-    take that file's permission bits, never setuid, setgid or sticky bits. If the group cannot be
-    kept, the group bits are cleared, so the file never admits a group the old one did not.
+    A wanted rule the user already wrote by hand stays theirs: it is not recorded as managed, so a
+    later run never removes it. An entry that is not a string is the user's.
     """
-    fd, tmp = tempfile.mkstemp(dir=staging)
+    users_own = [r for r in deny if not (isinstance(r, str) and r in managed_before)]
+    managed_now = [r for r in wanted if r not in users_own]
+    return users_own + managed_now, managed_now
+
+
+def write_atomically(path, text):
+    # Write beside the target and rename, so a crash never leaves a half-written file.
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = stage(path, text.encode("utf-8"))
     try:
-        if info is not None:
-            mode = stat.S_IMODE(info.st_mode) & 0o777
-            with contextlib.suppress(PermissionError):
-                os.fchown(fd, -1, info.st_gid)
-            if os.fstat(fd).st_gid != info.st_gid:
-                mode &= ~0o070
-            os.fchmod(fd, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        discard(tmp)
+        raise
+
+
+def stage(path, data):
+    """Write data to a temp file beside path, ready to rename over it. Returns the temp path."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".blocked-folders.")
+    try:
+        # mkstemp makes the file 0600; the replacement keeps the mode of the file it replaces.
+        with contextlib.suppress(FileNotFoundError):
+            os.fchmod(fd, stat.S_IMODE(os.stat(path).st_mode))
         with os.fdopen(fd, "wb") as f:
             f.write(data)
     except BaseException:
@@ -226,187 +163,69 @@ def stage(staging, data, info):
     return tmp
 
 
-def write_atomically(staging, path, text, role):
-    """Replace path with text through a staged file, so a crash never leaves it half-written."""
-    if os.path.lexists(path) and not os.path.isfile(path):
-        raise Refused(1, f"error: {role} is not a regular file; nothing changed")
-    try:
-        info = os.stat(path)
-    except FileNotFoundError:
-        info = None
-    tmp = stage(staging, text.encode("utf-8"), info)
-    try:
-        os.replace(tmp, path)
-    except BaseException:
-        discard(tmp)
-        raise
-
-
 def discard(tmp):
     with contextlib.suppress(FileNotFoundError):
         os.unlink(tmp)
 
 
-def current_bytes(target):
-    """The bytes of the file at the settings path now; None if it is absent.
-
-    Changed is raised if the file changed while it was read, or if it is no longer the file at the
-    path once read, so a compare never passes on a file an editor replaced or edited mid-read.
-    """
-    data, info = read_regular(target, "the settings file", missing_ok=True)
-    if data is None:
-        return None
+def current_bytes(path):
+    """The file's bytes now, or None if it is absent: what the snapshot is compared with."""
     try:
-        now = os.stat(target)
+        with open(path, "rb") as f:
+            return f.read()
     except FileNotFoundError:
-        raise Changed()
-    if (now.st_dev, now.st_ino) != (info.st_dev, info.st_ino):
-        raise Changed()
-    return data
+        return None
 
 
-def open_staging(directory):
-    """The private staging folder beside the settings file, emptied of what a stopped run left.
-
-    Every file in it is this script's own, so a stopped run's staged copy can be cleared without
-    guessing from names. The caller holds the lock, so no live run is using one.
-    """
-    staging = os.path.join(directory, ".blocked-folders.staging")
-    if os.path.lexists(staging) and (os.path.islink(staging) or not os.path.isdir(staging)):
-        raise Refused(1, "error: the staging folder beside the settings file is not a folder; "
-                         "nothing changed")
-    os.makedirs(staging, mode=0o700, exist_ok=True)
-    for name in os.listdir(staging):
-        discard(os.path.join(staging, name))
-    return staging
-
-
-def publish(settings_path, target, staging, snapshot, data, info):
+def publish(target, snapshot, data, state_path, record):
     """Replace the settings file with data if it still holds snapshot. Returns False if it changed.
 
-    The compare comes last before the rename: the settings link must still lead to the same file,
-    and that file must still hold what was read.
+    The settings go first, then the record. A run that stops between them leaves its new rules
+    out of the record, so no later run removes them: that only over-blocks. The one case it can
+    get wrong needs that stop and then a hand-written copy of an old rule (KI-15).
     """
-    tmp = stage(staging, data, info)
+    tmp = stage(target, data)
     try:
         checkpoint("before-compare")
-        checkpoint("during-compare-read")
-        try:
-            same = os.path.realpath(settings_path) == target and current_bytes(target) == snapshot
-        except Changed:
-            same = False
-        if not same:
-            discard(tmp)
+        if current_bytes(target) != snapshot:
             return False
         os.replace(tmp, target)
-    except BaseException:
+        checkpoint("after-settings")
+        write_atomically(state_path, record)
+        return True
+    finally:
         discard(tmp)
-        raise
-    checkpoint("after-settings")
-    return True
 
 
-def sidecar_paths(settings_path):
-    """The record for a settings file and the folder's lock.
-
-    Each settings file has its own record; settings.json, in any case, keeps the name it has always
-    had. Every run in the folder takes the one lock, since they share the staging folder.
-    """
-    config_dir = os.path.dirname(settings_path) or "."
-    name = os.path.basename(settings_path)
-    stem = "blocked-folders" if name.casefold() == "settings.json" else f"blocked-folders.{name}"
-    return os.path.join(config_dir, stem + ".rules"), os.path.join(config_dir, "blocked-folders.lock")
-
-
-def distinct(paths):
-    """True when no two paths name the same file, by identity or by a case-blind spelling."""
-    seen_names, seen_files = set(), set()
-    for path in paths:
-        name = os.path.realpath(path).casefold()
-        if name in seen_names:
-            return False
-        seen_names.add(name)
-        with contextlib.suppress(FileNotFoundError):
-            info = os.stat(path)
-            if (info.st_dev, info.st_ino) in seen_files:
-                return False
-            seen_files.add((info.st_dev, info.st_ino))
-    return True
-
-
-def take_lock(lock_path):
-    """Open and take the lock, refusing anything that is not a regular file."""
-    if os.path.lexists(lock_path) and not os.path.isfile(lock_path):
-        raise Refused(1, "error: the lock beside the settings file is not a regular file; "
-                         "nothing changed")
-    fd = os.open(lock_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NONBLOCK, 0o600)
-    lock = os.fdopen(fd, "a")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        checkpoint("lock-busy")
-        fcntl.flock(lock, fcntl.LOCK_EX)
-    return lock
+def report(folders, deny, new_deny):
+    """The added and removed lines: counts and list lines, never a rule, which holds a path."""
+    lines = []
+    removed = sum(1 for r in deny if r not in new_deny)
+    if removed:
+        lines.append(f"removed: {removed} rules no longer listed")
+    added = [r for r in new_deny if r not in deny]
+    for number, folder in folders:
+        count = sum(1 for r in rules_for(folder) if r in added)
+        if count:
+            lines.append(f"added: {count} rules (list line {number})")
+    return lines
 
 
 def run(list_path, settings_path):
-    state_path, lock_path = sidecar_paths(settings_path)
+    # JSON has no comments, so the rules this script owns are recorded beside the settings file
+    # it was given, with the lock.
     config_dir = os.path.dirname(settings_path) or "."
-    if not distinct([list_path, os.path.realpath(settings_path), state_path, lock_path]):
-        raise Refused(1, "error: the list, the settings file and the files kept beside it must be "
-                         "different files; nothing changed")
+    state_path = os.path.join(config_dir, "blocked-folders.rules")
+    # The settings file itself is resolved, so a link to it is written through, not replaced.
+    target = os.path.realpath(settings_path)
+    if len({os.path.realpath(list_path), target, os.path.realpath(state_path)}) < 3:
+        raise Refused(1, "error: the list, the settings file and the ownership record must be "
+                         "three different files; nothing changed")
+
     # A missing list changes nothing, so deleting it by accident never quietly unblocks a folder.
-    # Its path is not printed: it can sit under a private folder.
-    if not os.path.lexists(list_path):
-        raise Refused(2, "not set up: no list at the list path; no folders are blocked")
-
-    os.makedirs(config_dir, exist_ok=True)
-    checkpoint("before-lock")
-    # Two runs at once could each write the record over the other's. Only this script takes the
-    # lock; other writers to the settings file are caught by the compare in publish().
-    with take_lock(lock_path):
-        checkpoint("after-lock")
-        # The list is read under the lock, so a run never applies a list that changed while it
-        # waited.
-        folders, warnings = read_folders(list_path)
-        wanted = [r for _, folder in folders for r in rules_for(folder)]
-        recorded = read_record(state_path)
-        for _ in range(ATTEMPTS):
-            # The link is resolved on every attempt, so a profile switched while the run waited
-            # or retried is the one written.
-            target = os.path.realpath(settings_path)
-            try:
-                snapshot, settings, info = read_settings(target)
-            except Changed:
-                continue
-            deny = list(settings.get("permissions", {}).get("deny", []))
-            added = [r for r in wanted if r not in deny]
-            new_deny = deny + added
-            if added:
-                staging = open_staging(os.path.dirname(target) or ".")
-                settings.setdefault("permissions", {})["deny"] = new_deny
-                data = (json.dumps(settings, indent=2, allow_nan=False) + "\n").encode("utf-8")
-                if not publish(settings_path, target, staging, snapshot, data, info):
-                    continue
-            break
-        else:
-            raise Refused(3, "error: the settings file changed while running; nothing changed, "
-                             "rerun")
-        # The record: every rule from the list, recorded before or wanted now, that is still in the
-        # settings. A rule the user wrote that matches one is counted too, which can only overcount
-        # leftovers; the record serves that count and nothing else.
-        record = sorted({r for r in recorded | set(wanted) if r in new_deny})
-        if set(record) != recorded:
-            try:
-                write_atomically(open_staging(config_dir), state_path,
-                                 "".join(r + "\n" for r in record), "the record")
-            except (OSError, Refused):
-                if added:
-                    raise Refused(1, "error: the settings file was updated, but the record could "
-                                     "not be written; rerun so the leftover count is right")
-                raise
-
-    # Reported only now, so a refused run never says what it did not do.
+    if not os.path.isfile(list_path):
+        raise Refused(2, f"not set up: no list at {list_path}; no folders are blocked")
+    folders, warnings = read_folders(list_path)
     for line in warnings:
         print(line)
     if not folders:
@@ -415,14 +234,43 @@ def run(list_path, settings_path):
         if not os.path.isdir(folder):
             # Still blocked: Drive may simply not have synced it to this machine yet.
             print(f"missing folder: list line {number}")
-    for number, folder in folders:
-        count = sum(1 for r in rules_for(folder) if r in added)
-        if count:
-            print(f"added: {count} rules (list line {number})")
-    leftover = sum(1 for r in record if r not in wanted)
-    if leftover:
-        print(f"warning: {leftover} rules from folders no longer listed are still in the settings "
-              "file; remove them by hand if you no longer want them")
+    wanted = [r for _, folder in folders for r in rules_for(folder)]
+
+    os.makedirs(config_dir, exist_ok=True)
+    # Two runs at once could each read the record before the other writes it. Only this script
+    # takes the lock; other writers to the settings file are caught by the compare below.
+    with open(os.path.join(config_dir, "blocked-folders.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        # Read once, before any attempt: every attempt reconciles against what the last
+        # completed run wrote, so a wanted rule the user adds mid-run stays the user's.
+        managed_before = read_managed(state_path)
+        known = managed_before if managed_before is not None else set()
+        for _ in range(ATTEMPTS):
+            snapshot, settings = read_settings(target)
+            deny = list(settings["permissions"]["deny"])
+            new_deny, managed_now = reconcile(deny, known, wanted)
+            settings["permissions"]["deny"] = new_deny
+            data = (json.dumps(settings, indent=2) + "\n").encode("utf-8")
+            record = "".join(r + "\n" for r in managed_now)
+            if data == snapshot:
+                # The settings file already says this, so nothing is written over it, and a
+                # busy file never blocks a run with nothing to change.
+                if managed_before is None or set(managed_now) != managed_before:
+                    write_atomically(state_path, record)
+                break
+            if publish(target, snapshot, data, state_path, record):
+                break
+        else:
+            raise Refused(3, "error: the settings file changed while running; nothing changed, "
+                             "rerun")
+
+    if managed_before is None and any(r in deny for r in wanted):
+        # Without the record, a rule this script wrote looks like one the user wrote, and is never
+        # removed. That fails safe, but it breaks the "replaces only its own rules" promise, so say so.
+        print("warning: no record of the rules this script wrote; matching rules already in "
+              "the settings file are treated as yours and will not be removed")
+    for line in report(folders, deny, new_deny):
+        print(line)
     if folders:
         print(f"ok: {len(folders)} folders blocked")
     return 0
@@ -434,13 +282,10 @@ def main(argv):
     except Refused as refusal:
         print(refusal)
         return refusal.code
-    except Changed:
-        print("error: a file changed while it was read; rerun")
-        return 3
     except OSError as e:
         # The message names the failure, never the path, which can sit under a private folder.
-        print(f"error: a file operation failed ({e.strerror}); check the list and the files beside "
-              "the settings file")
+        print(f"error: a file operation failed ({e.strerror}); check the files beside the "
+              "settings file")
         return 1
 
 

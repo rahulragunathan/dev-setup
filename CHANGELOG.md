@@ -9,46 +9,36 @@ repo.
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-11-26 — safe settings helpers
-
-### Changed
-
-- **Breaking: `blocked-folders` only adds rules; it no longer removes one.** A folder taken off the
-  list keeps its deny rules, and the run counts them in `warning: N rules from folders no longer
-  listed are still in the settings file`, so the user can remove them by hand. Removing them
-  safely needs proof that a rule is still the script's own, and while Claude Code and editors also
-  write `settings.json` no such proof holds. A leftover rule only over-blocks.
-- **The helpers' Python moved into modules**, `claude-setup/blocked_folders.py` and
-  `claude-setup/deny_plugin_connectors.py`, which the scripts run. `claude-setup/tests/hook.py`
-  runs a module with its `checkpoint()` replaced, so tests can act at one stage of a run.
-- **Steps 2 and 3 of `/claude-setup` write to the config dir step 1 names**, which follows
-  `CLAUDE_CONFIG_DIR`, as the helpers and the quiet check do.
+## [1.4.0] - 2026-11-26 — safe settings helpers
 
 ### Fixed
 
 - **A change made to `settings.json` while a helper runs is no longer lost (KI-11).** Both
-  `blocked-folders.sh` and `deny-plugin-connectors.sh` stage the new file in a private staging
-  folder, then compare `settings.json` with what they read just before the rename; a changed file,
-  a file edited in place during the read, or a settings link pointed elsewhere starts the run again
-  from the new content, and after three tries the helper exits 3 and leaves it alone. The one
-  window left is the instant between that compare and the rename, as in `install-standards.sh`,
-  and an editor that still writes through a file it opened before the rename is not seen. A run
-  with nothing to change, by value, writes nothing, and a stopped run's staged copy is cleared by
-  the next run.
+  `blocked-folders.sh` and `deny-plugin-connectors.sh` compare the file with what they read just
+  before replacing it; a changed file starts the run again from the new content, and after three
+  tries the helper exits 3 and leaves it alone. The instant between the last compare and the
+  rename is still unguarded, as in `install-standards.sh`. `blocked-folders` also takes a lock
+  against a second run of itself, and writes its record after the settings, so a run that stops
+  between the two only leaves its new rules unrecorded: they stay blocked. A run with nothing to
+  change writes nothing.
 - **The helpers' Python runs isolated (KI-09).** Both helpers, `install-link.sh` and step 2's quiet
-  check use `python3 -I`, so Python ignores `PYTHONPATH` and the working folder.
+  check use `python3 -I`, so a `PYTHONPATH` or a planted module cannot run with the setup's access.
 - **`blocked-folders` output names no private folder (KI-10).** Folders are named by their line in
-  the list and rules are counted, and no message prints the list, settings or record path. Step 2c
-  tells the agent never to open the list to resolve a line. Step 2's quiet check prints only
-  `valid` or `invalid`, fails on `invalid`, and reads `CLAUDE_CONFIG_DIR` like the helpers.
-- **Input checks in both helpers.** A symlinked `settings.json` is written through and keeps its
-  mode and group; JSON the helpers cannot rewrite unchanged (a repeated key, a number that would
-  change) is refused; a FIFO or other non-file input, including at the lock, is refused instead of
-  blocking. In `blocked-folders` a folder path is normalised, and one holding a pattern character,
-  a control character or a `..` segment, or naming the root folder, is left unblocked with a
-  warning; a list or record that is not UTF-8 is refused. `deny-plugin-connectors` takes only plain
-  plugin names, skips a malformed manifest (NaN included) or one outside the synced folder, and
-  needs no lock when it has nothing to add. A missing option value is a usage error (exit 64).
+  the list and rules are counted, and no message prints the settings or record path. Step 2c tells
+  the agent never to open the list to resolve a line.
+- **Input checks in both helpers.** A symlinked `settings.json` is written through, not replaced,
+  and keeps its mode; a folder path is normalised, and one holding a permission-pattern character
+  or a control character, or naming the root folder, is left unblocked with a warning; a list or
+  record that is not UTF-8 is refused; an ownership record with a line the script never writes is
+  refused; `deny-plugin-connectors` takes only plain plugin names, and skips a malformed manifest
+  or one outside the synced folder. A missing option value is a usage error (exit 64), and an
+  inherited `CDPATH` no longer moves the wrappers' own folder.
+
+### Changed
+
+- **The helpers' Python moved into modules**, `claude-setup/blocked_folders.py` and
+  `claude-setup/deny_plugin_connectors.py`, which the scripts run. `claude-setup/tests/hook.py`
+  runs a module with its `checkpoint()` replaced, so tests can act at one stage of a run.
 
 ### Added
 

@@ -101,93 +101,6 @@ caller's umask and reading the mode with Python shipped in 1.2.0.)
 
 ---
 
-<a id="ki-12"></a>
-
-## KI-12 — the settings helpers trust every writer to the folders they use
-
-**Severity:** High
-**Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def sidecar_paths(settings_path):`
-
-### What happens
-
-The helpers resolve paths by name each time they open a file. A process that can write to
-`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
-can swap a file or a link between two of those opens, so a check and the open that follows can
-see different files: the helper can then write to a different target and report success. Two
-config folders whose `settings.json` links into one folder also take different locks, so one run's
-sweep of the staging folder there can delete the other's live staged file.
-
-### Example scenario
-
-A process that can write to `plugins/synced` relinks a plugin folder between the containment
-check and the manifest's open, so a manifest from elsewhere names what gets denied.
-
-### Notes for a fix
-
-Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
-can write to, and take the lock in the folder the settings file lives in.
-
-**Source:** gpt-6.2-astra:high — dev-setup 2.0.0 plan review and phase review passes 1 and 3, 2026-11-26.
-
----
-
-<a id="ki-13"></a>
-
-## KI-13 — the settings helpers drop a settings file's ACL and extended attributes
-
-**Severity:** High
-**Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(staging, data, info):`
-
-### What happens
-
-Both helpers write a new file and rename it over `settings.json`. They copy its permission bits
-and group, but not an ACL or extended attributes, so a file the user restricted with an ACL comes
-back readable by whoever its mode bits admit, with no message. A mode change made while they run
-is also undone.
-
-### Example scenario
-
-The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
-file that has only the mode bits.
-
-### Notes for a fix
-
-Copy ACLs and extended attributes onto the staged file, and include the mode in the final
-compare.
-
-**Source:** gpt-6.2-astra:high — dev-setup 2.0.0 phase review pass 1, 2026-11-26.
-
----
-
-<a id="ki-14"></a>
-
-## KI-14 — step 2's quiet check accepts NaN and can block on a FIFO
-
-**Severity:** High
-**Likelihood:** Rare
-**Where:** [SKILL.md](../claude-setup/SKILL.md) — `Validate after writing`
-
-### What happens
-
-The quiet check parses `settings.json` with Python's default decoder, which accepts `NaN` and
-`Infinity`, so it prints `valid` for a file Claude Code rejects, and every setting in it is then
-disabled. It also opens the file without checking its type, so a FIFO there blocks it.
-
-### Example scenario
-
-A hand edit leaves `"x": NaN` in `settings.json`; the check says `valid` and the user moves on.
-
-### Notes for a fix
-
-Move the check into a module beside the helpers, with their strict parser and regular-file check;
-three copies of the parser then justify one shared module.
-
-**Source:** gpt-6.2-astra:high — dev-setup 2.0.0 phase review pass 3, 2026-11-26.
-
----
-
 <a id="ki-03"></a>
 
 ## KI-03 — the private-folder helper still reports "no folders are blocked" when it cannot know
@@ -268,6 +181,121 @@ A broken Homebrew bottle fails to load; setup says to upgrade, and the upgrade c
 Report "older than v2" only when the version says so, and the failed probe otherwise.
 
 **Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23.
+
+---
+
+<a id="ki-12"></a>
+
+## KI-12 — the settings helpers trust every writer to the folders they use
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `blocked-folders.rules")`
+
+### What happens
+
+The helpers resolve paths by name each time they open a file. A process that can write to
+`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
+can swap a file or a link between two of those opens, so a check and the open that follows can
+see different files: the helper can then write to a different target and report success. A
+settings link pointed at another profile mid-run is the ordinary case of this.
+
+### Example scenario
+
+A process that can write to `plugins/synced` relinks a plugin folder between the containment
+check and the manifest's open, so a manifest from elsewhere names what gets denied.
+
+### Notes for a fix
+
+Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
+can write to, and resolve the settings link again just before the rename.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 plan review and phase review passes 1 to 4, 2026-11-26.
+
+---
+
+<a id="ki-13"></a>
+
+## KI-13 — the settings helpers drop a settings file's group, ACL and extended attributes
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(path, data):`
+
+### What happens
+
+Both helpers write a new file and rename it over `settings.json`. They copy its permission bits,
+but not its group, an ACL or extended attributes, so a file the user restricted that way comes
+back governed by its mode bits and the folder's group, with no message. A mode change made while
+they run is also undone.
+
+### Example scenario
+
+The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
+file that has only the mode bits.
+
+### Notes for a fix
+
+Copy ACLs and extended attributes onto the staged file, and include the mode in the final
+compare.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
+
+---
+
+<a id="ki-14"></a>
+
+## KI-14 — step 2's quiet check accepts NaN and can block on a FIFO
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [SKILL.md](../claude-setup/SKILL.md) — `Validate after writing`
+
+### What happens
+
+The quiet check parses `settings.json` with Python's default decoder, which accepts `NaN` and
+`Infinity`, so it prints `valid` for a file Claude Code rejects, and every setting in it is then
+disabled. It also opens the file without checking its type, so a FIFO there blocks it.
+
+### Example scenario
+
+A hand edit leaves `"x": NaN` in `settings.json`; the check says `valid` and the user moves on.
+
+### Notes for a fix
+
+Reject `NaN` and `Infinity` with `parse_constant`, and check the file is regular before opening
+it; past a couple of lines, that belongs in a module beside the helpers.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 3, 2026-11-26.
+
+---
+
+<a id="ki-15"></a>
+
+## KI-15 — a stopped run, then a hand-written copy of an old rule, can lose that copy
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def publish(target, snapshot, data, state_path, record):`
+
+### What happens
+
+`blocked-folders` writes the settings, then its record. If a run stops between the two, the record
+still names the rules the run had just removed. Should the user then write one of those rules back
+by hand, the next run that no longer lists its folder removes it as the script's own.
+
+### Example scenario
+
+A run that drops folder A is killed after its settings write; the user re-adds A's `Read` rule by
+hand; a later run removes it.
+
+### Notes for a fix
+
+Write a record entry's removal before the settings write, or warn when the record names rules the
+settings no longer hold. Four review passes on a fuller recovery protocol found it fragile, so
+weigh any fix against that.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
 
 ---
 
