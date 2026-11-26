@@ -16,11 +16,12 @@ setup() {
   # claude-setup lives in the hub; bootstrap links it into Skills.
   mkdir -p "$CODE/dev-setup/claude-setup"
   echo "# claude-setup" > "$CODE/dev-setup/claude-setup/SKILL.md"
-  ln -s "$(command -v python3)" "$T/bin/python3"
   # brew records what it was asked to install; every tool starts present.
   printf '#!/bin/sh\necho "$*" >> "%s"\n' "$T/brew.log" > "$T/bin/brew"
   for tool in markdownlint-cli2 bats gh osv-scanner; do printf '#!/bin/sh\n' > "$T/bin/$tool"; done
   chmod +x "$T/bin/"*
+  # Linked after the chmod, so the chmod never reaches the host's python3 through the link.
+  ln -s "$(command -v python3)" "$T/bin/python3"
 }
 teardown() { rm -rf "$T"; }
 

@@ -35,7 +35,7 @@ repo.
   doc, comment and diagram label the change made wrong, wherever it sits. A branch that fixes a
   known issue carries its ID in its name. `/simplify` states its
   guardrail inline instead of pointing to a section of phase-workflow. The `AGENTS.md` rule says
-  which files make Claude Code skip `AGENTS.md`, and that a `CLAUDE.md` importing it goes beside it.
+  which files make Claude Code skip `AGENTS.md` under its default setting, and that a `CLAUDE.md` importing it goes beside it.
 - **"Decisions taken and not taken" moves to a new `AGENTS.md`.** README keeps setup and usage,
   and ROADMAP points to each.
 - **`claude-setup` states once, in its opening, that settings files are never printed**, naming

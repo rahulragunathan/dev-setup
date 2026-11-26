@@ -50,7 +50,7 @@ rule() {
   # phase-workflow's retrospective and reviews first, narrows the missing-skill ask to fewer
   # than every sign-off hand-off (a PR opened ready, one marked ready, a first or a revised
   # commit), or argues from stash; or if the edit-after-sign-off rule stops sending the new
-  # commit through the reviews.
+  # commit through the reviews before review is re-requested.
   R="$(rule 'The phase gate is a PR' "$CORE")" || false
   [[ "$R" == *"pushed"* ]] || false
   [[ "$R" == *"clean"* ]] || false
@@ -60,11 +60,12 @@ rule() {
   [[ "$R" == *"Without that skill, ask me before any sign-off hand-off"* ]] || false
   [[ "$R" == *"opening a phase PR as ready"* ]] || false
   [[ "$R" == *"marking one ready"* ]] || false
-  [[ "$R" == *"a phase's first commit or a revised one"* ]] || false
+  [[ "$R" == *"presenting the PR head for its first sign-off or a revised commit"* ]] || false
+  [[ "$R" == *"the draft PR marked ready"* ]] || false
   ! grep -qi 'stash' "$CORE" || false
   E="$(rule 'Any edit while waiting for sign-off' "$CORE")" || false
   [[ "$E" == *"invalidates the approval"* ]] || false
-  [[ "$E" == *"phase gate's reviews"* ]] || false
+  [[ "$E" == *"Re-request review on the new commit once the phase gate's reviews have covered it"* ]] || false
 }
 
 @test "the strong-model tier lists no code review" {
@@ -99,19 +100,21 @@ rule() {
 }
 
 @test "the AGENTS.md rule says when Claude Code skips it" {
-  # Fails if the rule stops naming the three files that make Claude Code skip AGENTS.md, the
-  # working-directory lookup, the importer beside AGENTS.md, or the exemption for the user file.
+  # Fails if the rule stops saying Claude Code reads AGENTS.md by default unless one of three
+  # files is present, or drops the working-directory lookup, the importer beside AGENTS.md, or
+  # the exemption for the user file.
   R="$(rule 'keep their instructions in `AGENTS.md`' "$CORE")" || false
-  [[ "$R" == *'`CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`'* ]] || false
+  [[ "$R" == *'Under its default setting, Claude Code reads it too, unless a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`'* ]] || false
   [[ "$R" == *"in the working directory or a folder above it"* ]] || false
   [[ "$R" == *'beside `AGENTS.md`'*'`@AGENTS.md`'* ]] || false
   [[ "$R" == *'`~/.claude/CLAUDE.md` does not count'* ]] || false
 }
 
 @test "a known issue's ID goes in its branch name" {
-  # Fails if the roadmap rule stops putting a KI ID in the name of the branch that fixes it.
+  # Fails if the roadmap rule stops requiring a KI's ID in the name of the branch that fixes
+  # it, or spells the ID differently from the KNOWN_ISSUES template.
   R="$(rule 'only when I ask for them' "$CORE")" || false
-  [[ "$R" == *'`bugfix/KI-nn-<slug>`'* ]] || false
+  [[ "$R" == *'A branch that fixes a known issue carries its ID in its name: `bugfix/ki-nn-<slug>`'* ]] || false
 }
 
 @test "the real sources install cleanly" {

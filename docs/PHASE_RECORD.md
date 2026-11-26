@@ -36,4 +36,4 @@ docs and rated KI-11 Critical and KI-05 High. Pass 3's nine findings were fixed 
 **This repo's own exposure to the `AGENTS.md` rule**, checked 2026-11-26: no `CLAUDE.md`,
 `.claude/CLAUDE.md` or `CLAUDE.local.md` sits in the worktree, the Drive checkout or any folder
 above either. The only match is the user file `~/.claude/CLAUDE.md`, which does not count, so
-Claude Code reads this repo's `AGENTS.md` and no importer is needed.
+under its default setting Claude Code reads this repo's `AGENTS.md` and no importer is needed.
