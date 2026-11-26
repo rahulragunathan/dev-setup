@@ -53,6 +53,7 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 | ID | Enhancement | Priority | Effort |
 | ---- | ------------- | ---------- | -------- |
 | [ENH-15](ENHANCEMENTS.md#enh-15) | Install dev-skills from GitHub, and give cloud sessions the standards | High | ~1 day |
+| [ENH-16](ENHANCEMENTS.md#enh-16) | Close the last gaps in the standards and bootstrap tests | Low | ~1 hour |
 | [ENH-14](ENHANCEMENTS.md#enh-14) | Make the leak tests fail when their nested setup fails | Low | ~1 hour |
 | [ENH-11](ENHANCEMENTS.md#enh-11) | Reconcile an existing global markdownlint config instead of skipping it | Low | ~1 hour |
 

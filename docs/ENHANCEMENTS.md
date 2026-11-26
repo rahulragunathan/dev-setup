@@ -33,6 +33,40 @@ marketplaces, so the update step runs from `claude-setup`.
 
 ---
 
+<a id="enh-16"></a>
+
+## ENH-16 — close the last gaps in the standards and bootstrap tests
+
+**Priority:** Low · **Effort:** ~1 hour
+**Where:** [standards.bats](../tests/standards.bats) — `the AGENTS.md rule says when Claude Code skips it`
+
+### What it is
+
+Four gaps the final review pass found, each in a test rather than in the rule it guards:
+
+- The `AGENTS.md` test checks the file list and the lookup scope apart, so it passes if "sits in
+  the working directory" is inverted to "cannot be found in the working directory".
+- No test guards the hand-off rule, so dropping "fix the comments in the files you touched" or
+  "wherever it sits" from `standards/core.md` stays green.
+- No bootstrap test fails if `setup()` again runs its `chmod` through the `python3` link to the
+  host interpreter.
+- The phase gate test's header comment still says "a first or a revised commit", not the PR head
+  for its first sign-off.
+
+### Why it matters
+
+A later edit could weaken one of these rules, or reintroduce the `chmod`, with the suite green.
+
+### Notes for the work
+
+Match the file list and "sits in the working directory or a folder above it" as one phrase. Add a
+hand-off rule test that pins both duties. For the `chmod`, put a disposable `python3` with mode
+`0700` first on `PATH`, set umask `022`, run `setup()`, and check the mode is unchanged.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — external review of dev-setup PR #7, pass 5, 2026-11-26.
+
+---
+
 <a id="enh-14"></a>
 
 ## ENH-14 — make the leak tests fail when their nested setup fails
