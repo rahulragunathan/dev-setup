@@ -40,34 +40,6 @@ rating hides which you are looking at. Both still get fixed.
 
 ---
 
-<a id="ki-11"></a>
-
-## KI-11 — the settings helpers can drop a change made while they run
-
-**Severity:** Critical
-**Likelihood:** Rare
-**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`; [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `write_atomically(settings_path`
-
-### What happens
-
-Both helpers read all of `settings.json`, change one part, and replace the whole file, so a change
-made in between is lost. `blocked-folders.sh` also records the rules it owns before the settings
-write; if that write fails, a retry treats the surviving old rule as the user's.
-
-### Example scenario
-
-The user adds a deny rule by hand while `/claude-setup` runs step 2c; the helper's write removes it.
-
-### Notes for a fix
-
-Re-read and compare the file just before the replace, as `install-standards.sh` does, and make the
-settings write and the ownership record recoverable together: an interruption between them must
-leave neither the user's rules nor the script's own rules misattributed.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25; rated Critical in pass 2.
-
----
-
 <a id="ki-07"></a>
 
 ## KI-07 — a new target's staged copy can be read or replaced before it is published
@@ -98,34 +70,6 @@ publish only from a folder other users cannot write. Add Linux tests comparing t
 new folder's ACL and mode with ones created directly in the same parent.
 
 **Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review passes 5 and 6, 2026-11-23.
-
----
-
-<a id="ki-09"></a>
-
-## KI-09 — claude-setup's settings helpers run Python without isolation
-
-**Severity:** High
-**Likelihood:** Rare
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `exec python3 - "$list" "$settings"`
-
-### What happens
-
-`blocked-folders.sh`, `deny-plugin-connectors.sh` and step 2's quiet check start `python3`
-without `-I`, so Python puts the working folder on its import path. A `json.py` there runs with
-the setup process's access to the user's settings.
-
-### Example scenario
-
-`/claude-setup` runs from a checked-out repo that holds a `json.py`; the deny-rule merge imports
-it instead of the standard library.
-
-### Notes for a fix
-
-Use `python3 -I` at all three, as `install-standards.sh` already does, and test each with a
-planted module it really imports.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
 
 ---
 
@@ -163,7 +107,7 @@ caller's umask and reading the mode with Python shipped in 1.2.0.)
 
 **Severity:** Medium
 **Likelihood:** Likely
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `not set up: no list at`
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `not set up: no list at`
 
 ### What happens
 
@@ -184,34 +128,6 @@ CHANGELOG note says the missing-list report is fixed; only step 6 changed, so co
 note with the fix.
 
 **Source:** gpt-6.2-astra:high, gemini-4-argon-high (missing list), gpt-6.2-astra:high (empty list) — external review of dev-setup PR #5, pass 3, 2026-11-22.
-
----
-
-<a id="ki-10"></a>
-
-## KI-10 — step 2c puts the private folders' paths into the transcript
-
-**Severity:** Medium
-**Likelihood:** Likely
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `print(f"added: {r}")`
-
-### What happens
-
-The helper prints every deny rule it adds or removes, each holding a private folder's absolute
-path, and step 2c tells the agent to relay that output. The folder names then reach the session
-transcript.
-
-### Example scenario
-
-A first setup with a non-empty list relays `Read(//Users/…/My Drive/<private folder>/**)` lines
-into the conversation.
-
-### Notes for a fix
-
-Report counts and the list's line numbers instead of the paths, and test stdout and stderr with a
-distinctive marker in a folder name.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
 
 ---
 
@@ -291,3 +207,34 @@ A later edit drops `-I` from the heredoc call that reads the target; every test 
 Exercise each of the three Python calls on its own, each with a planted module it really imports.
 
 **Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-skills 2.2.0 phase review pass 6, 2026-11-23.
+
+---
+
+<a id="ki-12"></a>
+
+## KI-12 — the settings helpers trust every writer to the config folder
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `"blocked-folders.rules")`
+
+### What happens
+
+The helpers resolve paths by name each time they open a file in `~/.claude`. Another local user,
+or a process that can write to that folder, can swap a file or folder between two of those
+opens, so a read and the write that follows can land on different files. Separately, one
+`blocked-folders.rules` serves every settings file in a folder, so a run with `--settings`
+pointed at another file in `~/.claude` shares the record of the default one.
+
+### Example scenario
+
+A test run with `--settings ~/.claude/other.json` records rule R; a later run against the default
+settings file then treats a hand-written R there as the script's own and removes it.
+
+### Notes for a fix
+
+Open the config folder once and work relative to its descriptor (`dir_fd`), refusing a folder
+others can write to; name the record after the settings file it serves, keeping today's name for
+`settings.json`.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 plan review, 2026-11-26.

@@ -26,8 +26,9 @@ completed phases are CHANGELOG releases.
 
 ## Status
 
-The setup programme's next steps are ENH-15, installing dev-skills from GitHub with a cloud
-setup script, then Codex and Antigravity parity. The rest of the queue is small fixes to bootstrap and
+The setup programme's next steps are moving `install-standards.sh`'s inline Python into a
+module, then ENH-15, installing dev-skills from GitHub with a cloud setup script, then Codex and
+Antigravity parity. The rest of the queue is small fixes to bootstrap and
 `claude-setup`.
 
 ## Known Issues
@@ -36,15 +37,13 @@ Most severe first, and within a severity the most likely first. Both scales and 
 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
-| [KI-11](KNOWN_ISSUES.md#ki-11) | The settings helpers can drop a change made while they run | Rare | Critical |
 | [KI-07](KNOWN_ISSUES.md#ki-07) | A new target's staged copy can be read or replaced before it is published | Rare | High |
-| [KI-09](KNOWN_ISSUES.md#ki-09) | Claude-setup's settings helpers run Python without isolation | Rare | High |
 | [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | High |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
-| [KI-10](KNOWN_ISSUES.md#ki-10) | Step 2c puts the private folders' paths into the transcript | Likely | Medium |
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 | [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |
 | [KI-08](KNOWN_ISSUES.md#ki-08) | The Python isolation test misses the --adopt path | Rare | Low |
+| [KI-12](KNOWN_ISSUES.md#ki-12) | The settings helpers trust every writer to the config folder | Rare | Low |
 
 ## Enhancements
 

@@ -18,13 +18,16 @@ appended. When no phase is in flight the body is the single line `No phase in fl
 | `MERGE_METHOD` | `squash` |
 | Branched from | `origin/main` at `1b698fd` |
 | Started | 2026-11-26 |
-| `PR` | — |
+| `PR` | 8 |
 | Release | v1.4.0 |
 
 `squash` is the first allowed method in the order squash, rebase, merge. The plan lives in
 `~/.claude/plans/2026-11-26-settings-helpers-plan.md`, its design in
 `~/.claude/plans/2026-11-26-settings-helpers-design.md`.
 
-**Scope.** KI-09, KI-10 and KI-11 in claude-setup's two settings helpers, whose Python moves into
-modules, as does `install-link.sh`'s; and a new standards rule that keeps Python longer than a
-couple of lines out of shell scripts.
+**What landed.** KI-09, KI-10 and KI-11 fixed in claude-setup's two settings helpers, whose
+Python moved into modules, with the input checks the plan review asked for; a standards rule that
+keeps Python longer than a couple of lines out of shell scripts; KI-12 filed. Deviations from the
+plan: `install-link.sh` kept its two-line Python, now a `python3 -I` one-liner, since the new rule
+allows that; the KI-09 tests plant code on `PYTHONPATH`, since a script run as a file never has
+the working folder on its path; and a run now clears the temp files a stopped run left.
