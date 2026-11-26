@@ -78,6 +78,7 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
   for arg in '../x' 'a/b' '*' '.' 'da?a'; do
     run bash "$SCRIPT" "$arg"
     [ "$status" -eq 64 ] || { echo "accepted: $arg"; false; }
+    [[ "$output" == *"not a plain plugin name: $arg"* ]] || false
   done
 }
 
@@ -112,6 +113,14 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
   [ "$status" -eq 0 ] || false
   [ -L "$SETTINGS" ] || false
   grep -qF 'plugin:data:hex' "$TEST_TMP/dotfiles/settings.json"
+}
+
+@test "the settings file keeps its mode" {
+  # Fails if the replace leaves the settings file with the temp file's 0600 mode.
+  chmod 644 "$SETTINGS"
+  run bash "$SCRIPT" data
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$SETTINGS")" = 0o644 ] || false
 }
 
 @test "a deniedMcpServers that is not a list is refused" {

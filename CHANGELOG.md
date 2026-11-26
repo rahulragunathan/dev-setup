@@ -26,9 +26,10 @@ repo.
 - **`blocked-folders` output names no private folder (KI-10).** Folders are named by their line in
   the list and rules are counted, and no message prints the settings or record path. Step 2c tells
   the agent never to open the list to resolve a line.
-- **Input checks in both helpers.** A symlinked `settings.json` is written through, not replaced;
-  a folder path is normalised, and one holding a permission-pattern character is left unblocked
-  with a warning; an ownership record with a line the script never writes is refused;
+- **Input checks in both helpers.** A symlinked `settings.json` is written through, not replaced,
+  and keeps its mode; a folder path is normalised, and one holding a permission-pattern character,
+  or naming the root folder, is left unblocked with a warning; a list or record that is not UTF-8
+  is refused; an ownership record with a line the script never writes is refused;
   `deny-plugin-connectors` takes only plain plugin names, and skips a malformed manifest or one
   outside the synced folder.
 
@@ -42,7 +43,6 @@ repo.
 
 - **A standards rule: keep Python out of shell scripts.** Logic longer than a couple of lines goes
   in a module run with `python3 -I`.
-- **KI-12** (Low): the helpers trust every writer to the config folder.
 
 ## [1.3.0] - 2026-11-25 — the deep cut
 

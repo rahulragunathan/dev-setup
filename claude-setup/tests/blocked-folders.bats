@@ -254,6 +254,41 @@ MARK=ZQ7-PRIVATE
   has_rule "Read(/$DRIVE/Private A/**)"
 }
 
+@test "a line naming the root folder is skipped, and later runs still work" {
+  # Fails if / gets a rule the record check then rejects, which would stop every later run.
+  printf '%s\n%s\n%s\n' "/" "//." "$DRIVE/Private A" > "$LIST"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped list line 1, the root folder"* ]] || false
+  [[ "$output" == *"warning: skipped list line 2, the root folder"* ]] || false
+  run_script
+  [ "$status" -eq 0 ] || false
+  [ -z "$(deny_rules | grep -F '(///' || true)" ] || false
+}
+
+@test "a list or record that is not UTF-8 is refused cleanly" {
+  # Fails if a decode error ends the run with a traceback, which can print a path.
+  printf '/Users/caf\xe9\n' > "$LIST"
+  run_script
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"error: the list is not UTF-8 text; nothing changed"* ]] || false
+  [[ "$output" != *"Traceback"* ]] || false
+  printf '%s\n' "$DRIVE/Private A" > "$LIST"
+  printf '\xff\n' > "$STATE"
+  run_script
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"error: the ownership record is not UTF-8 text; nothing changed"* ]] || false
+}
+
+@test "the settings file keeps its mode" {
+  # Fails if the replace leaves the settings file with the temp file's 0600 mode.
+  echo '{}' > "$SETTINGS"
+  chmod 644 "$SETTINGS"
+  run_script
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$SETTINGS")" = 0o644 ] || false
+}
+
 @test "a folder path is normalised" {
   # Fails if . or .. segments or a doubled slash reach the rule.
   printf '%s\n' "$DRIVE//Private A/./sub/.." > "$LIST"

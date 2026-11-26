@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 
@@ -45,8 +46,11 @@ def rules_for(folder):
 
 def read_folders(list_path):
     """Return ([(list line, folder)], [warning]): each folder once, normalised, by file line."""
-    with open(list_path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    try:
+        with open(list_path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except UnicodeDecodeError:
+        raise Refused(1, "error: the list is not UTF-8 text; nothing changed")
     folders, warnings, seen = [], [], set()
     for number, raw in enumerate(lines, start=1):
         # strip() also drops the \r of a CRLF line and trailing spaces.
@@ -63,6 +67,10 @@ def read_folders(list_path):
             continue
         # normpath drops ., .. and doubled or trailing slashes; a leading // stays one /.
         folder = "/" + os.path.normpath(line).lstrip("/")
+        if folder == "/":
+            # A rule for the whole disk would block everything, and no record line can hold it.
+            warnings.append(f"warning: skipped list line {number}, the root folder")
+            continue
         if folder not in seen:
             seen.add(folder)
             folders.append((number, folder))
@@ -102,6 +110,8 @@ def read_managed(state_path):
             rules = {line.rstrip("\n") for line in f if line.strip()}
     except FileNotFoundError:
         return None
+    except UnicodeDecodeError:
+        raise Refused(1, "error: the ownership record is not UTF-8 text; nothing changed")
     except OSError:
         raise Refused(1, "error: cannot read the ownership record; nothing changed")
     # A rule this script never writes must never be removed as one of its own.
@@ -138,6 +148,9 @@ def stage(path, data):
     """Write data to a temp file beside path, ready to rename over it. Returns the temp path."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".blocked-folders.")
     try:
+        # mkstemp makes the file 0600; the replacement keeps the mode of the file it replaces.
+        with contextlib.suppress(FileNotFoundError):
+            os.fchmod(fd, stat.S_IMODE(os.stat(path).st_mode))
         with os.fdopen(fd, "wb") as f:
             f.write(data)
     except BaseException:

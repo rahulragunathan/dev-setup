@@ -9,6 +9,7 @@ import glob
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 
@@ -57,7 +58,7 @@ def current_bytes(path):
 
 
 def servers_of(synced, plugin):
-    """The server names a plugin's synced manifests declare, and any warnings about them."""
+    """Return (manifests found, server names they declare, warnings about the ones skipped)."""
     root = os.path.realpath(synced)
     # Synced folders are named <plugin> or <plugin>~<revision>, under one folder per account.
     files = (glob.glob(os.path.join(glob.escape(synced), "*", plugin, ".mcp.json"))
@@ -83,6 +84,8 @@ def publish(settings_path, snapshot, data):
     """Replace the settings file with data if it still holds snapshot. Returns False if it changed."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(settings_path) or ".", prefix=".settings.")
     try:
+        # mkstemp makes the file 0600; the replacement keeps the mode of the file it replaces.
+        os.fchmod(fd, stat.S_IMODE(os.stat(settings_path).st_mode))
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         checkpoint("before-compare")
@@ -98,8 +101,8 @@ def publish(settings_path, snapshot, data):
 def run(settings_path, synced, plugins):
     for plugin in plugins:
         if not PLUGIN_NAME.fullmatch(plugin):
-            raise Refused(64, "usage: deny-plugin-connectors.sh <plugin>... (each a plain plugin "
-                              "name)")
+            raise Refused(64, f"usage: deny-plugin-connectors.sh <plugin>... (not a plain plugin "
+                              f"name: {plugin})")
     # Resolved once, so a linked settings file is written through instead of replaced by a file.
     settings_path = os.path.realpath(settings_path)
     # The manifests are read once and reported once; only the settings file can change mid-run.
