@@ -103,7 +103,7 @@ Rules that matter:
   there. Several plugins declare the same service and Claude Code shows only one copy, so it denies
   every plugin's copy. The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`.
   Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected.
-- **Validate after writing**, without printing the file: `python3 -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
+- **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
 
@@ -133,7 +133,7 @@ Every enabled plugin's skill descriptions sit in **every** session's context (sk
   `mlx-last-model`, all under `~/.claude/`. Nothing reads them since that skill was archived.
 - `~/.claude/commands/use-anthropic.md`, `~/.claude/commands/use-ollama.md` — obsolete; their `cp settings.*.json → settings.json` would clobber the allowlist/hooks, and the source files they copy no longer exist.
 
-**Background auto-updates ON** — ensure `"autoUpdates": true` in `~/.claude.json` (top level). This file holds machine state and per-project permission grants, so edit it **key-scoped** (jq/python setting just that key — never rewrite or template the whole file). A legacy `autoUpdates: false` leaves the install silently going stale; the user's standard is auto-update on.
+**Background auto-updates ON** — ensure `"autoUpdates": true` in `~/.claude.json` (top level). This file holds machine state and per-project permission grants, so edit it **key-scoped** (`jq` or `python3 -I` setting just that key — never rewrite or template the whole file). A legacy `autoUpdates: false` leaves the install silently going stale; the user's standard is auto-update on.
 
 Finish with the usual reminder: changes take effect only after a full Cmd+Q + reopen.
 

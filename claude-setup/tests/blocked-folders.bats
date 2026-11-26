@@ -192,6 +192,26 @@ J
   [[ "$output" == *"warning: no record of the rules this script wrote"* ]] || false
 }
 
+# A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
+# reads PYTHONPATH and imports it at startup, whatever the program imports itself.
+plant_python() {
+  mkdir -p "$1/plant"
+  printf 'open(%s, "w").close()\n' "'$1/HIJACKED'" > "$1/plant/sitecustomize.py"
+  # The fixture must carry the property: unisolated Python does import it.
+  PYTHONPATH="$1/plant" python3 -c pass && [ -e "$1/HIJACKED" ] && rm "$1/HIJACKED"
+}
+
+@test "python never imports from the caller's PYTHONPATH" {
+  # Fails if the helper's Python runs without -I, so a planted module on PYTHONPATH runs with the
+  # setup process's access to settings.json (KI-09).
+  plant_python "$TEST_TMP" || false
+  echo '{}' > "$SETTINGS"
+  PYTHONPATH="$TEST_TMP/plant" run bash "$SCRIPT"
+  [ ! -e "$TEST_TMP/HIJACKED" ] || false
+  [ "$status" -eq 0 ] || false
+  has_rule "Read(/$DRIVE/Private A/**)"
+}
+
 @test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
   # Fails if setup keeps a real path from the shell running the suite. The variables are
   # seeded, then this suite's own setup runs again in a subshell, with its own teardown.

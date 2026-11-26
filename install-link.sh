@@ -39,9 +39,7 @@ if [ ! -L "$LINK" ] && [ -e "$LINK" ]; then
   HAD_OLD=1
   mv -- "$LINK" "$BACKUP" || { HAD_OLD=0; exit 1; }
 fi
-python3 - "$STAGE/link" "$LINK" <<'PY' || exit 1
-import os, sys
-os.replace(sys.argv[1], sys.argv[2])
-PY
+# rename(2) replaces the link in one step; mv would move the new link inside an old one.
+python3 -I -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$STAGE/link" "$LINK" || exit 1
 INSTALLED=1
 echo "linked $LINK"

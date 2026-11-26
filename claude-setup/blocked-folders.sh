@@ -24,4 +24,4 @@ done
 
 # The script's own folder, through the links bootstrap makes, so the module beside it is found.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-exec python3 "$here/blocked_folders.py" "$list" "$settings"
+exec python3 -I "$here/blocked_folders.py" "$list" "$settings"

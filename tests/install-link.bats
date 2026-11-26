@@ -60,6 +60,24 @@ teardown() { rm -rf "$T"; }
   [ ! -e "$T/moves" ]
 }
 
+# A sitecustomize.py on PYTHONPATH that leaves a marker when Python imports it. Python without -I
+# reads PYTHONPATH and imports it at startup, whatever the program imports itself.
+plant_python() {
+  mkdir -p "$1/plant"
+  printf 'open(%s, "w").close()\n' "'$1/HIJACKED'" > "$1/plant/sitecustomize.py"
+  # The fixture must carry the property: unisolated Python does import it.
+  PYTHONPATH="$1/plant" python3 -c pass && [ -e "$1/HIJACKED" ] && rm "$1/HIJACKED"
+}
+
+@test "the publishing Python never imports from the caller's PYTHONPATH" {
+  # Fails if the os.replace that publishes the link runs without -I (KI-09).
+  plant_python "$T" || false
+  PYTHONPATH="$T/plant" run bash "$SCRIPT" "$T/source" "$T/link"
+  [ ! -e "$T/HIJACKED" ] || false
+  [ "$status" -eq 0 ] || false
+  [ -L "$T/link" ]
+}
+
 @test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {
   # Fails if setup keeps a real path from the shell running the suite. The variables are
   # seeded, then this suite's own setup runs again in a subshell, with its own teardown.
