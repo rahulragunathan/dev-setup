@@ -67,6 +67,37 @@ hand-off rule test that pins both duties. For the `chmod`, put a disposable `pyt
 
 ---
 
+<a id="enh-17"></a>
+
+## ENH-17 — make the mode tests prove work was done, and isolate the tests' own Python
+
+**Priority:** Low · **Effort:** ~1 hour
+**Where:** [blocked-folders.bats](../claude-setup/tests/blocked-folders.bats) — `the settings file keeps its mode`
+
+### What it is
+
+The two mode tests check only the exit status and the mode they set, so a helper that does nothing
+passes them. And the tests' own `python3 -c` readers run without `-I`, though the shipped code
+never does.
+
+### Steps to reproduce
+
+1. Replace each helper with `exit 0` in a scratch copy and run the two mode tests: both pass.
+2. `grep -n 'python3 -c' claude-setup/tests/*.bats` lists the unisolated readers.
+
+### Why it matters
+
+A regression that stops the helpers writing would leave those tests green.
+
+### Notes for the work
+
+Assert the expected rule or connector beside the mode; add `-I` to test readers, keeping the
+deliberately unisolated positive control in `tests/helpers/plant-python.bash`.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path (tests).
+
+---
+
 <a id="enh-14"></a>
 
 ## ENH-14 — make the leak tests fail when their nested setup fails

@@ -131,6 +131,68 @@ note with the fix.
 
 ---
 
+<a id="ki-16"></a>
+
+## KI-16 — a deny rule added by hand between runs makes the next run rewrite both files
+
+**Severity:** Medium
+**Likelihood:** Likely
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def reconcile(deny, managed_before, wanted):`
+
+### What happens
+
+`reconcile()` puts every managed rule after every rule of the user's. A rule the user appends after a run changes that order, so the next run sees a change, rewrites `settings.json` and the record, and moves the user's rule to the front, though no folder was added or removed.
+
+### Steps to reproduce
+
+1. In a fresh HOME, list one folder and put `{}` in `settings.json`; run `blocked-folders.sh`.
+2. Append `"Bash(dd:*)"` to `permissions.deny` by hand; note both files' inode numbers with `ls -i`.
+3. Run `blocked-folders.sh` again. It reports nothing added or removed, yet both inodes change and
+   `Bash(dd:*)` moves to the front. Expected: both files untouched.
+
+### Example scenario
+
+The user adds a deny rule of their own; every later `/claude-setup` run rewrites `settings.json`.
+
+### Notes for a fix
+
+Keep existing entries in place: remove obsolete managed rules and append missing ones only. Extend the no-op test with a hand-added rule between runs.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path.
+
+---
+
+<a id="ki-17"></a>
+
+## KI-17 — a plugin manifest without an mcpServers wrapper is reported as malformed
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Where:** [deny_plugin_connectors.py](../claude-setup/deny_plugin_connectors.py) — `def servers_of(synced, plugin):`
+
+### What happens
+
+`servers_of()` reads servers only from an `mcpServers` object. Claude Code also accepts a manifest whose top level is the server map itself; for that form the helper warns that the manifest is malformed and denies none of its connectors.
+
+### Steps to reproduce
+
+1. Put `{"hex":{"type":"http","url":"https://example.com/mcp"}}` in
+   `.claude/plugins/synced/account/data/.mcp.json` in a fresh HOME.
+2. Run `deny-plugin-connectors.sh data`. It warns `skipped a malformed manifest for data` and adds
+   nothing. Expected: `plugin:data:hex` denied.
+
+### Example scenario
+
+A synced plugin ships its connectors in the top-level form; they keep loading.
+
+### Notes for a fix
+
+Accept both map forms, and test both against the same expected entry.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** unusual input.
+
+---
+
 <a id="ki-04"></a>
 
 ## KI-04 — ROADMAP promises definitions and a queue it does not have
@@ -298,6 +360,68 @@ settings no longer hold. Four review passes on a fuller recovery protocol found 
 weigh any fix against that.
 
 **Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
+
+---
+
+<a id="ki-18"></a>
+
+## KI-18 — the exit-1 wording and the rerun advice overstate what happened
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `# Exit 0 done;`
+
+### What happens
+
+The wrapper's header says exit 1 means nothing changed, but a record write that fails after the settings rename also exits 1, with the settings changed. The message for that case says to rerun, and step 2c says the same, though a rerun cannot record the rules just added: they stay unrecorded, so unlisting their folder later leaves them in place.
+
+### Steps to reproduce
+
+1. Run the suite's `a record write that fails after the settings landed says so` test: it exits 1
+   with the rule in `settings.json`.
+2. Compare with the header line `1 the settings file or the record is unusable (nothing changed)`.
+3. Clear the obstruction and rerun: the rerun warns that matching rules are treated as yours, and
+   the record stays empty for them.
+
+### Example scenario
+
+The record directory is briefly unwritable; the user is told to rerun and assumes all is settled.
+
+### Notes for a fix
+
+Word the header as step 2c does, and say in the message and step 2c that those rules stay unrecorded and must be removed by hand if their folder is unlisted.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path (the header); external interference (the rerun advice).
+
+---
+
+<a id="ki-19"></a>
+
+## KI-19 — a line-break character inside a list line splits it in two
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `lines = f.read().splitlines()`
+
+### What happens
+
+`read_folders()` splits the list with `splitlines()`, which also breaks at a bare `\r`, form feed, vertical tab and the Unicode line separators. A path holding one is split before the control-character check, so its first part is blocked and later line numbers shift.
+
+### Steps to reproduce
+
+1. Write one list line holding `<folder>`, then `\x0c`, then `x`, followed by a newline.
+2. Run `blocked-folders.sh`: `<folder>` is blocked and the line count is one too high. Expected: a
+   warning that list line 1 holds a control character.
+
+### Example scenario
+
+A list edited in a tool that leaves a form feed in a path blocks the wrong folder.
+
+### Notes for a fix
+
+Split on `\n` only and strip one trailing `\r`, then let the control-character check see the rest.
+
+**Source:** gemini-4-neon-high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** unusual input.
 
 ---
 
