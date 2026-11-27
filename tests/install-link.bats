@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+load helpers/plant-python
+
 setup() {
   # A real path from the caller's shell must never reach a fixture (KI-01).
   unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
@@ -58,6 +60,16 @@ teardown() { rm -rf "$T"; }
   [ "$status" -eq 1 ]
   [ -f "$T/link/keep" ]
   [ ! -e "$T/moves" ]
+}
+
+
+@test "the publishing Python never imports from the caller's PYTHONPATH" {
+  # Fails if the os.replace that publishes the link runs without -I (KI-09).
+  plant_python "$T" || false
+  PYTHONPATH="$T/plant" run bash "$SCRIPT" "$T/source" "$T/link"
+  [ ! -e "$T/HIJACKED" ] || false
+  [ "$status" -eq 0 ] || false
+  [ -L "$T/link" ]
 }
 
 @test "the caller's CODE_ROOT, CODEX_SKILLS_DIR and CLAUDE_CONFIG_DIR never reach a test" {

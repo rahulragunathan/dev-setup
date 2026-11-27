@@ -9,6 +9,42 @@ repo.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-26 — safe settings helpers
+
+### Fixed
+
+- **A change made to `settings.json` while a helper runs is no longer lost (KI-11).** Both
+  `blocked-folders.sh` and `deny-plugin-connectors.sh` compare the file with what they read just
+  before replacing it; a changed file starts the run again from the new content, and after three
+  tries the helper exits 3 and leaves it alone. The instant between the last compare and the
+  rename is still unguarded, as in `install-standards.sh`. `blocked-folders` also takes a lock
+  against a second run of itself, and writes its record after the settings, so a run that stops
+  between the two only leaves its new rules unrecorded: they stay blocked. A run with nothing to
+  change writes nothing.
+- **The helpers' Python runs isolated (KI-09).** Both helpers, `install-link.sh` and step 2's quiet
+  check use `python3 -I`, so a `PYTHONPATH` or a planted module cannot run with the setup's access.
+- **`blocked-folders` output names no private folder (KI-10).** Folders are named by their line in
+  the list and rules are counted, and no message prints the settings or record path. Step 2c tells
+  the agent never to open the list to resolve a line.
+- **Input checks in both helpers.** A symlinked `settings.json` is written through, not replaced,
+  and keeps its mode; a folder path is normalised, and one holding a permission-pattern character
+  or a control character, or naming the root folder, is left unblocked with a warning; a list or
+  record that is not UTF-8 is refused; an ownership record with a line the script never writes is
+  refused; `deny-plugin-connectors` takes only plain plugin names, and skips a malformed manifest
+  or one outside the synced folder. A missing option value is a usage error (exit 64), and an
+  inherited `CDPATH` no longer moves the wrappers' own folder.
+
+### Changed
+
+- **The helpers' Python moved into modules**, `claude-setup/blocked_folders.py` and
+  `claude-setup/deny_plugin_connectors.py`, which the scripts run. `claude-setup/tests/hook.py`
+  runs a module with its `checkpoint()` replaced, so tests can act at one stage of a run.
+
+### Added
+
+- **A standards rule: keep Python out of shell scripts.** Logic longer than a couple of lines goes
+  in a module run with `python3 -I`.
+
 ## [1.3.0] - 2026-11-25 — the deep cut
 
 ### Changed

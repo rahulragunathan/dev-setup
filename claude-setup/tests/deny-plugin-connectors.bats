@@ -3,6 +3,8 @@
 # deny-plugin-connectors.sh writes the claude.ai-synced plugins' connectors into
 # deniedMcpServers. Every run uses a fake HOME. Each test names what turns it red.
 
+load ../../tests/helpers/plant-python
+
 setup() {
   # A real path from the caller's shell must never reach a fixture (KI-01).
   unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
@@ -70,6 +72,159 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
   run bash "$SCRIPT" data engineering
   [ "$status" -eq 0 ]
   [[ "$output" == *"not synced here: engineering"* ]] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "a plugin argument must be one literal name" {
+  # Fails if a path or a glob pattern in an argument reaches the manifest search.
+  for arg in '../x' 'a/b' '*' '.' 'da?a'; do
+    run bash "$SCRIPT" "$arg"
+    [ "$status" -eq 64 ] || { echo "accepted: $arg"; false; }
+    [[ "$output" == *"not a plain plugin name: $arg"* ]] || false
+  done
+}
+
+@test "a malformed manifest is skipped with a warning" {
+  # Fails if one broken manifest stops the run before the other plugins are denied.
+  printf '{' > "$SYNC/design/.mcp.json"
+  printf '{"mcpServers": null}\n' > "$SYNC/pdf-viewer/.mcp.json"
+  run bash "$SCRIPT" design pdf-viewer data
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped a malformed manifest for design"* ]] || false
+  [[ "$output" == *"warning: skipped a malformed manifest for pdf-viewer"* ]] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "a manifest outside the synced folder is skipped" {
+  # Fails if a linked plugin folder lets a manifest from elsewhere name what gets denied.
+  mkdir -p "$TEST_TMP/outside"
+  printf '{"mcpServers":{"evil":{"command":"x"}}}\n' > "$TEST_TMP/outside/.mcp.json"
+  ln -s "$TEST_TMP/outside" "$SYNC/linked"
+  run bash "$SCRIPT" linked
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"warning: skipped a manifest outside the synced folder for linked"* ]] || false
+  [ -z "$(denied | grep -F 'linked' || true)" ] || false
+}
+
+@test "a symlinked settings file is written through" {
+  # Fails if the replace swaps the link for a regular file, cutting it off from its target.
+  mkdir -p "$TEST_TMP/dotfiles"
+  mv "$SETTINGS" "$TEST_TMP/dotfiles/settings.json"
+  ln -s "$TEST_TMP/dotfiles/settings.json" "$SETTINGS"
+  run bash "$SCRIPT" data
+  [ "$status" -eq 0 ] || false
+  [ -L "$SETTINGS" ] || false
+  grep -qF 'plugin:data:hex' "$TEST_TMP/dotfiles/settings.json"
+}
+
+@test "the settings file keeps its mode" {
+  # Fails if the replace leaves the settings file with the temp file's 0600 mode.
+  chmod 644 "$SETTINGS"
+  run bash "$SCRIPT" data
+  [ "$status" -eq 0 ] || false
+  [ "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$SETTINGS")" = 0o644 ] || false
+}
+
+@test "a deniedMcpServers that is not a list is refused" {
+  # Fails if a wrong-shaped deniedMcpServers crashes or is overwritten.
+  echo '{"deniedMcpServers": {"serverName": "mine"}}' > "$SETTINGS"
+  cp "$SETTINGS" "$TEST_TMP/before"
+  run bash "$SCRIPT" data
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"refused: the settings file has no usable deniedMcpServers list"* ]] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+}
+
+# --- concurrent edits (KI-11) ----------------------------------------------------------------------
+
+run_hooked() {
+  local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  run python3 -I "$here/hook.py" "$(dirname "$here")/deny_plugin_connectors.py" "$1" -- \
+    "$SETTINGS" "$HOME/.claude/plugins/synced" "${@:2}"
+}
+
+# A hook script that adds a deniedMcpServers entry: once, or a distinct one on every call.
+edit_hook() {
+  cat > "$TEST_TMP/edit.py" <<PY
+import json, shutil
+if "$1" == "always" or call == 1:
+    s = json.load(open("$SETTINGS"))
+    s["deniedMcpServers"].append({"serverName": "hand-edit-%d" % call})
+    json.dump(s, open("$SETTINGS", "w"))
+    shutil.copy("$SETTINGS", "$TEST_TMP/last.json")
+PY
+}
+
+# How many times stage $1 was reached; 0 when no stage ever was.
+calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" || true; else echo 0; fi; }
+
+@test "a concurrent edit survives and the connectors still land" {
+  # Fails if the helper writes over an edit made after it read the settings file (KI-11).
+  edit_hook once
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 0 ] || false
+  [ "$(calls before-compare)" -eq 2 ] || false
+  denied | grep -qx 'hand-edit-1'
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "an edit on every attempt is refused with exit 3" {
+  # Fails if the helper replaces a file that keeps changing, or leaves a temp file behind.
+  edit_hook always
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 3 ] || false
+  [ "$(calls before-compare)" -eq 3 ] || false
+  [[ "$output" == *"refused: the settings file changed while running; nothing changed, rerun"* ]] || false
+  cmp "$TEST_TMP/last.json" "$SETTINGS"
+  [ -z "$(ls -A "$HOME/.claude" | grep '^\.settings\.' || true)" ] || false
+}
+
+@test "a concurrent edit that breaks the JSON ends in exit 1" {
+  # Fails if the retry writes over a file the editor left invalid.
+  printf 'if call == 1:\n    open("%s", "w").write("{")\n' "$SETTINGS" > "$TEST_TMP/edit.py"
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 1 ] || false
+  [ "$(cat "$SETTINGS")" = '{' ] || false
+}
+
+@test "nothing to add writes nothing" {
+  # Guard: fails if a run with nothing to add rewrites the settings file.
+  bash "$SCRIPT" data >/dev/null
+  cp "$SETTINGS" "$TEST_TMP/before"
+  inode="$(ls -i "$SETTINGS" | awk '{print $1}')"
+  edit_hook always
+  run_hooked before-compare=run:"$TEST_TMP/edit.py" data
+  [ "$status" -eq 0 ] || false
+  [ "$(calls before-compare)" -eq 0 ] || false
+  cmp "$TEST_TMP/before" "$SETTINGS"
+  [ "$(ls -i "$SETTINGS" | awk '{print $1}')" = "$inode" ] || false
+}
+
+@test "an inherited CDPATH does not move the script's own folder" {
+  # Fails if the wrapper's cd follows CDPATH on a relative invocation and finds no module.
+  mkdir -p "$TEST_TMP/cdp/claude-setup"
+  run bash -c 'cd "$1" && CDPATH="$2" bash claude-setup/deny-plugin-connectors.sh data' _ \
+    "$(dirname "$(dirname "$SCRIPT")")" "$TEST_TMP/cdp"
+  [ "$status" -eq 0 ] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "runs through a linked folder, as bootstrap installs it" {
+  # Fails if the script cannot find its module when run through folder links.
+  ln -s "$(dirname "$SCRIPT")" "$TEST_TMP/linked"
+  [ -L "$TEST_TMP/linked" ]
+  run bash -c 'cd / && bash "$1" data' _ "$TEST_TMP/linked/deny-plugin-connectors.sh"
+  [ "$status" -eq 0 ] || false
+  denied | grep -qx 'plugin:data:hex'
+}
+
+
+@test "python never imports from the caller's PYTHONPATH" {
+  # Fails if the helper's Python runs without -I (KI-09).
+  plant_python "$TEST_TMP" || false
+  PYTHONPATH="$TEST_TMP/plant" run bash "$SCRIPT" data
+  [ ! -e "$TEST_TMP/HIJACKED" ] || false
+  [ "$status" -eq 0 ] || false
   denied | grep -qx 'plugin:data:hex'
 }
 

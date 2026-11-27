@@ -40,34 +40,6 @@ rating hides which you are looking at. Both still get fixed.
 
 ---
 
-<a id="ki-11"></a>
-
-## KI-11 — the settings helpers can drop a change made while they run
-
-**Severity:** Critical
-**Likelihood:** Rare
-**Where:** [deny-plugin-connectors.sh](../claude-setup/deny-plugin-connectors.sh) — `python3 - "$config/settings.json"`; [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `write_atomically(settings_path`
-
-### What happens
-
-Both helpers read all of `settings.json`, change one part, and replace the whole file, so a change
-made in between is lost. `blocked-folders.sh` also records the rules it owns before the settings
-write; if that write fails, a retry treats the surviving old rule as the user's.
-
-### Example scenario
-
-The user adds a deny rule by hand while `/claude-setup` runs step 2c; the helper's write removes it.
-
-### Notes for a fix
-
-Re-read and compare the file just before the replace, as `install-standards.sh` does, and make the
-settings write and the ownership record recoverable together: an interruption between them must
-leave neither the user's rules nor the script's own rules misattributed.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25; rated Critical in pass 2.
-
----
-
 <a id="ki-07"></a>
 
 ## KI-07 — a new target's staged copy can be read or replaced before it is published
@@ -98,34 +70,6 @@ publish only from a folder other users cannot write. Add Linux tests comparing t
 new folder's ACL and mode with ones created directly in the same parent.
 
 **Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review passes 5 and 6, 2026-11-23.
-
----
-
-<a id="ki-09"></a>
-
-## KI-09 — claude-setup's settings helpers run Python without isolation
-
-**Severity:** High
-**Likelihood:** Rare
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `exec python3 - "$list" "$settings"`
-
-### What happens
-
-`blocked-folders.sh`, `deny-plugin-connectors.sh` and step 2's quiet check start `python3`
-without `-I`, so Python puts the working folder on its import path. A `json.py` there runs with
-the setup process's access to the user's settings.
-
-### Example scenario
-
-`/claude-setup` runs from a checked-out repo that holds a `json.py`; the deny-rule merge imports
-it instead of the standard library.
-
-### Notes for a fix
-
-Use `python3 -I` at all three, as `install-standards.sh` already does, and test each with a
-planted module it really imports.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
 
 ---
 
@@ -163,7 +107,7 @@ caller's umask and reading the mode with Python shipped in 1.2.0.)
 
 **Severity:** Medium
 **Likelihood:** Likely
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `not set up: no list at`
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `not set up: no list at`
 
 ### What happens
 
@@ -187,31 +131,65 @@ note with the fix.
 
 ---
 
-<a id="ki-10"></a>
+<a id="ki-16"></a>
 
-## KI-10 — step 2c puts the private folders' paths into the transcript
+## KI-16 — a deny rule added by hand between runs makes the next run rewrite both files
 
 **Severity:** Medium
 **Likelihood:** Likely
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `print(f"added: {r}")`
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def reconcile(deny, managed_before, wanted):`
 
 ### What happens
 
-The helper prints every deny rule it adds or removes, each holding a private folder's absolute
-path, and step 2c tells the agent to relay that output. The folder names then reach the session
-transcript.
+`reconcile()` puts every managed rule after every rule of the user's. A rule the user appends after a run changes that order, so the next run sees a change, rewrites `settings.json` and the record, and moves the user's rule to the front, though no folder was added or removed.
+
+### Steps to reproduce
+
+1. In a fresh HOME, list one folder and put `{}` in `settings.json`; run `blocked-folders.sh`.
+2. Append `"Bash(dd:*)"` to `permissions.deny` by hand; note both files' inode numbers with `ls -i`.
+3. Run `blocked-folders.sh` again. It reports nothing added or removed, yet both inodes change and
+   `Bash(dd:*)` moves to the front. Expected: both files untouched.
 
 ### Example scenario
 
-A first setup with a non-empty list relays `Read(//Users/…/My Drive/<private folder>/**)` lines
-into the conversation.
+The user adds a deny rule of their own; every later `/claude-setup` run rewrites `settings.json`.
 
 ### Notes for a fix
 
-Report counts and the list's line numbers instead of the paths, and test stdout and stderr with a
-distinctive marker in a folder name.
+Keep existing entries in place: remove obsolete managed rules and append missing ones only. Extend the no-op test with a hand-added rule between runs.
 
-**Source:** gpt-6.2-astra:high — dev-setup 1.3.0 phase review pass 1, 2026-11-25.
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path.
+
+---
+
+<a id="ki-17"></a>
+
+## KI-17 — a plugin manifest without an mcpServers wrapper is reported as malformed
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Where:** [deny_plugin_connectors.py](../claude-setup/deny_plugin_connectors.py) — `def servers_of(synced, plugin):`
+
+### What happens
+
+`servers_of()` reads servers only from an `mcpServers` object. Claude Code also accepts a manifest whose top level is the server map itself; for that form the helper warns that the manifest is malformed and denies none of its connectors.
+
+### Steps to reproduce
+
+1. Put `{"hex":{"type":"http","url":"https://example.com/mcp"}}` in
+   `.claude/plugins/synced/account/data/.mcp.json` in a fresh HOME.
+2. Run `deny-plugin-connectors.sh data`. It warns `skipped a malformed manifest for data` and adds
+   nothing. Expected: `plugin:data:hex` denied.
+
+### Example scenario
+
+A synced plugin ships its connectors in the top-level form; they keep loading.
+
+### Notes for a fix
+
+Accept both map forms, and test both against the same expected entry.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** unusual input.
 
 ---
 
@@ -265,6 +243,185 @@ A broken Homebrew bottle fails to load; setup says to upgrade, and the upgrade c
 Report "older than v2" only when the version says so, and the failed probe otherwise.
 
 **Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23.
+
+---
+
+<a id="ki-12"></a>
+
+## KI-12 — the settings helpers trust every writer to the folders they use
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `blocked-folders.rules")`
+
+### What happens
+
+The helpers resolve paths by name each time they open a file. A process that can write to
+`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
+can swap a file or a link between two of those opens, so a check and the open that follows can
+see different files: the helper can then write to a different target and report success. A
+settings link pointed at another profile mid-run is the ordinary case of this. An editor that saves
+by unlinking and recreating `settings.json` can also land between `deny-plugin-connectors`' read
+and its `stat`, which ends the run with exit 1 instead of a retry.
+
+### Example scenario
+
+A process that can write to `plugins/synced` relinks a plugin folder between the containment
+check and the manifest's open, so a manifest from elsewhere names what gets denied.
+
+### Notes for a fix
+
+Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
+can write to, and resolve the settings link again just before the rename.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 plan review and phase review passes 1 to 4, 2026-11-26.
+
+---
+
+<a id="ki-13"></a>
+
+## KI-13 — the settings helpers drop a settings file's group, ACL and extended attributes
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(path, data):`
+
+### What happens
+
+Both helpers write a new file and rename it over `settings.json`. They copy its permission bits,
+but not its group, an ACL or extended attributes, so a file the user restricted that way comes
+back governed by its mode bits and the folder's group, with no message. A mode change made while
+they run is also undone.
+
+### Example scenario
+
+The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
+file that has only the mode bits.
+
+### Notes for a fix
+
+Copy ACLs and extended attributes onto the staged file, and include the mode in the final
+compare.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
+
+---
+
+<a id="ki-14"></a>
+
+## KI-14 — step 2's quiet check accepts NaN and can block on a FIFO
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [SKILL.md](../claude-setup/SKILL.md) — `Validate after writing`
+
+### What happens
+
+The quiet check parses `settings.json` with Python's default decoder, which accepts `NaN` and
+`Infinity`, so it prints `valid` for a file Claude Code rejects, and every setting in it is then
+disabled. It also opens the file without checking its type, so a FIFO there blocks it.
+
+### Example scenario
+
+A hand edit leaves `"x": NaN` in `settings.json`; the check says `valid` and the user moves on.
+
+### Notes for a fix
+
+Reject `NaN` and `Infinity` with `parse_constant`, and check the file is regular before opening
+it; past a couple of lines, that belongs in a module beside the helpers.
+
+**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 3, 2026-11-26.
+
+---
+
+<a id="ki-15"></a>
+
+## KI-15 — a stopped run, then a hand-written copy of an old rule, can lose that copy
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def publish(target, snapshot, data, state_path, record):`
+
+### What happens
+
+`blocked-folders` writes the settings, then its record. If a run stops between the two, the record
+still names the rules the run had just removed. Should the user then write one of those rules back
+by hand, the next run that no longer lists its folder removes it as the script's own.
+
+### Example scenario
+
+A run that drops folder A is killed after its settings write; the user re-adds A's `Read` rule by
+hand; a later run removes it.
+
+### Notes for a fix
+
+Write a record entry's removal before the settings write, or warn when the record names rules the
+settings no longer hold. Four review passes on a fuller recovery protocol found it fragile, so
+weigh any fix against that.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
+
+---
+
+<a id="ki-18"></a>
+
+## KI-18 — the exit-1 wording and the rerun advice overstate what happened
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `# Exit 0 done;`
+
+### What happens
+
+The wrapper's header says exit 1 means nothing changed, but a record write that fails after the settings rename also exits 1, with the settings changed. The message for that case says to rerun, and step 2c says the same, though a rerun cannot record the rules just added: they stay unrecorded, so unlisting their folder later leaves them in place.
+
+### Steps to reproduce
+
+1. Run the suite's `a record write that fails after the settings landed says so` test: it exits 1
+   with the rule in `settings.json`.
+2. Compare with the header line `1 the settings file or the record is unusable (nothing changed)`.
+3. Clear the obstruction and rerun: the rerun warns that matching rules are treated as yours, and
+   the record stays empty for them.
+
+### Example scenario
+
+The record directory is briefly unwritable; the user is told to rerun and assumes all is settled.
+
+### Notes for a fix
+
+Word the header as step 2c does, and say in the message and step 2c that those rules stay unrecorded and must be removed by hand if their folder is unlisted.
+
+**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path (the header); external interference (the rerun advice).
+
+---
+
+<a id="ki-19"></a>
+
+## KI-19 — a line-break character inside a list line splits it in two
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `lines = f.read().splitlines()`
+
+### What happens
+
+`read_folders()` splits the list with `splitlines()`, which also breaks at a bare `\r`, form feed, vertical tab and the Unicode line separators. A path holding one is split before the control-character check, so its first part is blocked and later line numbers shift.
+
+### Steps to reproduce
+
+1. Write one list line holding `<folder>`, then `\x0c`, then `x`, followed by a newline.
+2. Run `blocked-folders.sh`: `<folder>` is blocked and the line count is one too high. Expected: a
+   warning that list line 1 holds a control character.
+
+### Example scenario
+
+A list edited in a tool that leaves a form feed in a path blocks the wrong folder.
+
+### Notes for a fix
+
+Split on `\n` only and strip one trailing `\r`, then let the control-character check see the rest.
+
+**Source:** gemini-4-neon-high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** unusual input.
 
 ---
 

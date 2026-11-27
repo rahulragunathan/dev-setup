@@ -102,8 +102,10 @@ Rules that matter:
   and merges `plugin:<plugin>:<server>` names into `deniedMcpServers`, keeping any entries already
   there. Several plugins declare the same service and Claude Code shows only one copy, so it denies
   every plugin's copy. The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`.
-  Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected.
-- **Validate after writing**, without printing the file: `python3 -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
+  Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected. Exit 3
+  means another program changed `settings.json` on each of three tries; nothing changed, so rerun
+  the command.
+- **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
 
 ### 2b. Reconcile plugin enablement + remove stale artifacts
 
@@ -133,7 +135,7 @@ Every enabled plugin's skill descriptions sit in **every** session's context (sk
   `mlx-last-model`, all under `~/.claude/`. Nothing reads them since that skill was archived.
 - `~/.claude/commands/use-anthropic.md`, `~/.claude/commands/use-ollama.md` — obsolete; their `cp settings.*.json → settings.json` would clobber the allowlist/hooks, and the source files they copy no longer exist.
 
-**Background auto-updates ON** — ensure `"autoUpdates": true` in `~/.claude.json` (top level). This file holds machine state and per-project permission grants, so edit it **key-scoped** (jq/python setting just that key — never rewrite or template the whole file). A legacy `autoUpdates: false` leaves the install silently going stale; the user's standard is auto-update on.
+**Background auto-updates ON** — ensure `"autoUpdates": true` in `~/.claude.json` (top level). This file holds machine state and per-project permission grants, so edit it **key-scoped** (`jq` or `python3 -I` setting just that key — never rewrite or template the whole file). A legacy `autoUpdates: false` leaves the install silently going stale; the user's standard is auto-update on.
 
 Finish with the usual reminder: changes take effect only after a full Cmd+Q + reopen.
 
@@ -151,14 +153,25 @@ bash "$HOME/.claude/skills/claude-setup/blocked-folders.sh"
 
 The script gives each listed folder a `Read` and an `Edit` deny rule, and on a rerun replaces only
 the rules it wrote before, which it records in `~/.claude/blocked-folders.rules`. Report its output
-to the user, including any `missing folder:` line (still blocked, since Drive may not have synced
-it yet) and any `warning:` line.
+to the user as it is, including any `missing folder:` line (still blocked, since Drive may not
+have synced it yet) and any `warning:` line. The output names a folder by its line in the list,
+never by its path. **Never open the list** to say which folder a line means: the user can look it
+up, and its paths must stay out of the transcript.
 
 - **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
   this machine.** Say so prominently here and again in step 6's report, with the list's path and
   format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
-- **Exit 1** means `settings.json` is not valid JSON, or has no usable `permissions.deny` list. The
-  file is untouched. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then `valid`), and rerun.
+- **Exit 1.** The message says which of these it is; all but the last change nothing:
+  - `settings.json` is not valid JSON, has no usable `permissions.deny` list, or is not a regular
+    file. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then
+    `valid`), and rerun.
+  - The list or the ownership record is unusable: not UTF-8, or a record line the script never
+    writes. Tell the user; do not open either file.
+  - The list, settings and record name the same file, or a file operation failed. Tell the user.
+  - `the settings file was updated, but the ownership record could not be written`. The rules are
+    in place but unrecorded, so a later run will not remove them; rerun the step.
+- **Exit 3** means another program changed `settings.json` on each of three tries. Nothing
+  changed; rerun the step.
 - **These rules are not a security boundary.** They stop an agent stumbling into a folder. What they
   do not cover is in `REFERENCE.md`, "Private folders"; tell the user that too.
 

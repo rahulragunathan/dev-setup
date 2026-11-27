@@ -47,5 +47,7 @@ lists that the CLI accepts. Nothing breaks; the CLI is the gate.
 `bats tests/ claude-setup/tests/` runs every test. `tests/bootstrap.bats` uses a fake home
 directory, a fake `Code` tree and a fake `brew`. The installer and claude-setup tests work in
 temporary folders, most with a fake home. None of them touches the real machine.
+`claude-setup/tests/hook.py` runs a helper module with its `checkpoint()` replaced, so a test can
+edit the settings file or stop the run at one named stage.
 `tests/standards.bats` reads the real standards files, installs them into a temporary folder, and
 lints the result when `markdownlint-cli2` is installed.
