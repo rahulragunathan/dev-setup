@@ -338,3 +338,13 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
     [ -z "$left" ]'
   [ "$status" -eq 0 ]
 }
+
+@test "a synced plugin with no install path is reported as not downloaded" {
+  # Fails if a shadowed synced copy (listed with an empty install path while a local plugin of
+  # the same name wins) is reported as a plugin outside the synced folder.
+  python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); p.append({"id":"superpowers@synced","version":"unknown","scope":"synced","enabled":True,"installPath":""}); json.dump(p,open(sys.argv[1],"w"))' "$LIST"
+  run bash "$SCRIPT" --keep pdf-viewer
+  [ "$status" -eq 0 ] || false
+  [[ "$output" == *"skipped superpowers: no copy on disk"* ]] || false
+  [[ "$output" != *"outside the synced folder: superpowers"* ]] || false
+}

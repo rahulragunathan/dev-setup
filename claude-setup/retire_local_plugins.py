@@ -36,8 +36,9 @@ def listing(*args):
         raise Refused(1, f"refused: cannot read `claude {' '.join(args)}`; nothing changed")
 
 
-def synced_manifest(config, name):
-    """The plugin.json of the account's copy of name on disk, or None."""
+def synced_manifests(config):
+    """{name: plugin.json} for the account's plugin copies on disk."""
+    found = {}
     for path in glob.glob(os.path.join(glob.escape(config), "plugins", "synced", "*", "*",
                                        ".claude-plugin", "plugin.json")):
         try:
@@ -45,9 +46,9 @@ def synced_manifest(config, name):
                 data = json.load(f)
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and data.get("name") == name:
-            return data
-    return None
+        if isinstance(data, dict) and isinstance(data.get("name"), str):
+            found[data["name"]] = data
+    return found
 
 
 def local_manifest(item):
@@ -59,11 +60,11 @@ def local_manifest(item):
         return None
 
 
-def check_account(config, plugins):
+def check_account(plugins, manifests):
     """Refuse unless every required plugin is listed as synced and its copy is on disk."""
     ids = {p.get("id") for p in plugins}
     for name in REQUIRED:
-        manifest = synced_manifest(config, name)
+        manifest = manifests.get(name)
         if f"{name}@synced" not in ids or manifest is None:
             raise Refused(1, f"refused: {name} from your claude.ai account is not on this machine "
                              f"yet; add it on the account, start a session, and rerun. Nothing "
@@ -71,7 +72,7 @@ def check_account(config, plugins):
         print(f"account copy: {name} {manifest.get('version', '?')}")
     local = next((p for p in plugins if p.get("id") == "superpowers" + OFFICIAL), None)
     if local is not None:
-        theirs = synced_manifest(config, "superpowers").get("repository")
+        theirs = manifests["superpowers"].get("repository")
         ours = (local_manifest(local) or {}).get("repository")
         if not theirs or theirs != ours:
             raise Refused(1, f"refused: the account's superpowers is from {theirs!r} and the "
@@ -110,9 +111,10 @@ def plan(config, plugins, markets):
 def run(config, args):
     if args not in ([], ["--dry-run"]):
         raise Refused(64, "usage: retire-local-plugins.sh [--dry-run]")
+    dry_run = args == ["--dry-run"]
     plugins = listing("plugin", "list", "--json")
     markets = listing("plugin", "marketplace", "list", "--json")
-    check_account(config, plugins)
+    check_account(plugins, synced_manifests(config))
     calls, links, notes = plan(config, plugins, markets)
     for note in notes:
         print(note)
@@ -120,13 +122,13 @@ def run(config, args):
         print("ok: nothing local to retire")
         return 0
     for call in calls:
-        if args:
+        if dry_run:
             print("would run: claude " + " ".join(call))
             continue
         if subprocess.run(["claude", *call], stdin=subprocess.DEVNULL).returncode != 0:
             raise Refused(1, f"refused: `claude {' '.join(call)}` failed; stopped there")
     for link in links:
-        if args:
+        if dry_run:
             print(f"would remove the link {link}")
         else:
             os.unlink(link)

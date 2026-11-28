@@ -4,6 +4,8 @@
 # synced ones. `claude` is faked: it prints $LIST and $MLIST for the two listings and records
 # every other call. Every run uses a fake HOME. Each test names what turns it red.
 
+load ../../tests/helpers/plant-python
+
 setup() {
   unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
   export TEST_TMP="$(mktemp -d)"
@@ -173,4 +175,12 @@ calls() { [ -f "$CALLS" ] && cat "$CALLS" || true; }
   FAKE_FAIL=1 run bash "$SCRIPT"
   [ "$status" -eq 1 ] || false
   [ -L "$HOME/.claude/dev-skills" ] || false
+}
+
+@test "python never imports from the caller's PYTHONPATH" {
+  # Fails if the script's Python runs without -I (KI-09).
+  plant_python "$TEST_TMP" || false
+  PYTHONPATH="$TEST_TMP/plant" run bash "$SCRIPT" --dry-run
+  [ ! -e "$TEST_TMP/HIJACKED" ] || false
+  [ "$status" -eq 0 ] || false
 }

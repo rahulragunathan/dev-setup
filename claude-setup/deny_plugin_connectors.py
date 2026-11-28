@@ -100,20 +100,17 @@ def servers_of(plugin, folder):
             names.extend(server_map(read(os.path.join(folder, item)) if isinstance(item, str)
                                     else item))
 
-    sources = [(os.path.join(folder, ".mcp.json"), False)]
-    sources += [(os.path.join(folder, m), True) for m in (".claude-plugin/plugin.json", "plugin.json")]
-    for path, is_manifest in sources:
+    def each(path, servers_of_file):
         if not os.path.isfile(path):
-            continue
+            return
         try:
-            data = read(path)
-            if is_manifest:
-                if isinstance(data, dict) and "mcpServers" in data:
-                    declared(data["mcpServers"])
-            else:
-                declared(data)
+            declared(servers_of_file(read(path)))
         except (OSError, ValueError, AttributeError, TypeError):
             warnings.append(f"warning: skipped a malformed manifest for {plugin}")
+
+    each(os.path.join(folder, ".mcp.json"), lambda data: data)
+    for manifest in (".claude-plugin/plugin.json", "plugin.json"):
+        each(os.path.join(folder, manifest), lambda data: data.get("mcpServers", []))
     return sorted(set(names)), warnings
 
 
@@ -166,6 +163,11 @@ def run(settings_path, synced, args, listing):
         if not PLUGIN_NAME.fullmatch(plugin):
             print(f"warning: skipped a synced plugin with an unusual name: {plugin}")
             continue
+        if not path:
+            # Listed but not loaded: a local plugin of the same name takes precedence.
+            print(f"warning: skipped {plugin}: no copy on disk (a local install of that name "
+                  f"takes precedence)")
+            continue
         folder = os.path.realpath(path)
         if not inside(root, folder):
             print(f"warning: skipped a plugin outside the synced folder: {plugin}")
@@ -176,6 +178,7 @@ def run(settings_path, synced, args, listing):
         for name in servers:
             entry = {"serverName": f"plugin:{plugin}:{name}"}
             target = kept if plugin in keep else entries
+            # A plugin the CLI lists twice must not be denied twice.
             if entry not in target:
                 target.append(entry)
 
