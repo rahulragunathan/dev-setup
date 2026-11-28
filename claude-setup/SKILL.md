@@ -1,6 +1,6 @@
 ---
 name: claude-setup
-description: Set up or refresh Claude Code configuration on a machine — settings allowlist and denylist, deny rules for this machine's private folders, plugin pruning, the global standards in ~/.claude/CLAUDE.md as a managed block, and registering the dev-skills plugin. Use when configuring a new machine, updating the standards, or cutting down permission prompts. It lives in dev-setup; run dev-setup's bootstrap.sh first, which links the skills, this one included, and installs the shared tools.
+description: Set up or refresh Claude Code configuration on a machine — settings allowlist and denylist, deny rules for this machine's private folders, the global standards in ~/.claude/CLAUDE.md as a managed block (and in cloud sessions), and moving plugins to the claude.ai account. Use when configuring a new machine, updating the standards, or cutting down permission prompts. It lives in dev-setup; run dev-setup's bootstrap.sh first, which links the skills, this one included, and installs the shared tools.
 ---
 
 # claude-setup
@@ -9,11 +9,12 @@ Bootstrap a machine's Claude Code config with the user's preferred conventions:
 
 - A **fewer-prompts allowlist** + **destructive-command denylist** in `~/.claude/settings.json`, plus deny rules for the private folders this machine lists (step 2c). **It is not a security boundary and must not be described as one:** `cat`/`echo` redirection writes, formatters have fix modes, and `pytest` executes arbitrary project code. It is a list of commands already judged safe, so they stop prompting. Adding argument-level criteria would re-attempt the impossible — a prefix rule cannot inspect arguments.
 - The user's **complete global standards** in `~/.claude/CLAUDE.md` (shell/path rules that stop spurious permission prompts on cloud-synced "My Drive" paths, git conventions, and the TDD + phase-workflow development process), carried in a **managed block** so a re-run reconciles a stale file up to the current standard.
-- **The `dev-skills` plugin**, registered through a local marketplace pointing at its checkout under `Code/Plugins`.
+- **Plugins from the claude.ai account.** `dev-skills`, `drawio` and `superpowers` are added once on the account, which syncs them to every machine and cloud session and updates them after each release; step 4 retires the local installs earlier setups made.
+- **The standards in cloud sessions**, through a setup script for each cloud environment (step 4b).
 
 This skill lives in `dev-setup/claude-setup/`. `dev-setup/bootstrap.sh` runs first: it links `~/.claude/skills` to `Code/Skills`, links `Skills/claude-setup` to this folder, and installs markdownlint, `bats`, `gh` and `osv-scanner`. The transcript backup is `claude-backup`'s, and runs separately.
 
-Its write footprint is `~/.claude/`, the top-level `~/.claude.json`, and the `~/.claude/dev-skills` symlink. It does **not** touch `~/.zshrc` or any editor configuration. Idempotent — safe to re-run,
+Its write footprint is `~/.claude/` and the top-level `~/.claude.json`; step 4 removes the old `~/.claude/dev-skills` link. It does **not** touch `~/.zshrc` or any editor configuration. Idempotent — safe to re-run,
 and it **merges** into existing config rather than clobbering it. See `REFERENCE.md` (next to
 this file) for the full rationale and troubleshooting.
 
@@ -89,43 +90,34 @@ Rules that matter:
 - **Remote Control at startup.** Set the top-level key `"remoteControlAtStartup": true`, the
   user's standing preference, whether the key is missing or `false`, so Remote Control starts
   with each eligible session instead of by hand. A project's own settings can still turn it off.
-- **Deny the claude.ai-synced plugins' unused connectors.** The `data`, `design`, `engineering`,
-  `product-management` and `productivity` plugins from claude.ai bring connectors to services this
-  user does not sign in to, and each fails at every start. Keep the plugins' skills and deny only
-  their connectors:
+- **Deny the claude.ai-synced plugins' unused connectors.** Account plugins such as `data`,
+  `design`, `engineering`, `product-management` and `productivity` bring connectors to services
+  this user does not sign in to, and each fails at every start. Keep the plugins' skills and deny
+  their connectors, keeping only the plugins whose connector you use:
 
   ```bash
-  bash "$HOME/.claude/skills/claude-setup/deny-plugin-connectors.sh" data design engineering product-management productivity
+  bash "$HOME/.claude/skills/claude-setup/deny-plugin-connectors.sh" --keep pdf-viewer
   ```
 
-  It reads each plugin's own connector list, so a plugin that adds one is covered on the next run,
-  and merges `plugin:<plugin>:<server>` names into `deniedMcpServers`, keeping any entries already
-  there. Several plugins declare the same service and Claude Code shows only one copy, so it denies
-  every plugin's copy. The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`.
-  Standalone claude.ai connectors such as `claude.ai Slack` are separate and unaffected. Exit 3
-  means another program changed `settings.json` on each of three tries; nothing changed, so rerun
-  the command.
+  It reads the synced plugins from `claude plugin list --json`, and every server each one
+  declares (in `.mcp.json`, with or without the `mcpServers` wrapper, or in `plugin.json`), and
+  merges `plugin:<plugin>:<server>` names into `deniedMcpServers`, keeping any entries already
+  there. `pdf-viewer`'s viewer exists only as a plugin connector; Canva's and Raindrop's plugin
+  connectors duplicate the standalone claude.ai connectors, which are separate servers and never
+  touched. `--keep` adds no deny and removes none: an earlier deny on a kept plugin is reported.
+  The `/mcp` toggle cannot do this: it is saved per project in `~/.claude.json`. Exit 3 means
+  another program changed `settings.json` on each of three tries; nothing changed, so rerun.
+
+  **It is a snapshot.** Run it again after step 4, once the account's plugins have synced, and
+  after adding a plugin on the account, on each Mac. A server an account plugin gains in an
+  update fails at start until the next run. It covers this Mac only: cloud sessions start the
+  same connectors, and they fail there too, which costs startup noise, not access.
 - **Validate after writing**, without printing the file: `python3 -I -c 'import json,os; json.load(open(os.path.expanduser("~/.claude/settings.json")))' && echo valid`. Malformed JSON silently disables **all** settings in the file.
 
-### 2b. Reconcile plugin enablement + remove stale artifacts
+### 2b. Remove stale artifacts
 
-Every enabled plugin's skill descriptions sit in **every** session's context (skill bodies load on invoke, but routing = the in-context description), so unused plugins are a permanent token tax. Normalize this machine to the canonical defaults; per-machine overrides are legitimate — the user can flip any back on for a work session (`/plugin` → enable → full Cmd+Q restart).
-
-**Canonical default-OFF list** — for each of these *present* in `settings.json` → `enabledPlugins` (edited without printing the file), set its value to `false` (merge: never touch plugins not installed on this machine, never remove keys, never clobber other settings; validate with the quiet check from step 2 (`json.load`, then `valid`) after):
-
-| Plugin | Re-enable when |
-| --- | --- |
-| `huggingface-skills@claude-plugins-official` | doing local-model / HF work (`local-models` orchestrates it) — the biggest context win, ~25 skills with long descriptions |
-| `firebase@claude-plugins-official` | working on a Firebase project |
-| `mcp-server-dev@claude-plugins-official` | building an MCP server |
-| `feature-dev@claude-plugins-official` | (generally stays off — overlaps the superpowers workflow) |
-| `code-simplifier@claude-plugins-official` | (stays off — not a coverage overlap. It is an autonomous editing agent whose coding standards are hardcoded to ES modules/React/TypeScript rather than this stack, and its "refine proactively without explicit requests" posture fights the phase gate. Built-in `/simplify` is diff-scoped and invoked; its guardrail lives in `phase-workflow` §3 step 2) |
-| `pr-review-toolkit@claude-plugins-official` | wanting its specialized PR-review agents (zero uses in first month; its agent descriptions cost ~1.6k est. resident tokens) |
-| `claude-md-management@claude-plugins-official` | auditing CLAUDE.md files (zero uses; `/doctor` covers the audit) |
-| `skill-creator@claude-plugins-official` | running skill evals/benchmarks (zero uses; `superpowers:writing-skills` covers authoring) |
-| `frontend-design@claude-plugins-official` | doing UI/visual design work (zero uses so far) |
-| `github@claude-plugins-official` | wanting its GitHub commands (zero uses; the `gh` CLI is used directly instead) |
-| `code-review@claude-plugins-official` | (stays off — the built-in `/code-review` covers it) |
+Plugins are no longer switched off here: they come from the account, and one this user does not
+use is simply not installed (step 4 uninstalls the ones earlier setups left switched off).
 
 **Canonical stale-artifact removal list** — delete if present (use `rm` without `-f`, per the delete conventions):
 
@@ -203,35 +195,66 @@ slice here corrupts the file that governs every session on every machine. Change
 **To change the standards, edit `dev-setup/standards/`** and rerun this step on each machine.
 The marker wrapper is what lets a rerun replace the old block.
 
-### 4. Register the `dev-skills` plugin (local marketplace)
+### 4. Plugins come from the claude.ai account
 
-The `dev-skills` plugin (`phase-workflow`, `design-review`, `external-review`) is a repo at
-`Code/Plugins/dev-skills` that carries its own `.claude-plugin/marketplace.json`.
+The plugins live on the user's claude.ai account, which syncs them to every machine, Cowork and
+cloud sessions, and updates them after each release. Nothing is installed per machine.
 
-**Gotcha:** `/plugin marketplace add` **cannot parse the Drive path** — "My Drive" has a space, the slash-command parser doesn't honor quotes, and it falls back to treating the arg as a GitHub `owner/repo`. So point it at a **space-free symlink** instead:
+1. **On claude.ai, once per account:** Customize → Plugins → Add marketplace, add
+   `rahulragunathan/dev-skills` and `rahulragunathan/drawio` with **Sync automatically** on, and
+   install `dev-skills` and `drawio`; install `superpowers` from the directory. Ask the user to do
+   this; it is their account.
+2. **Retire what earlier setups installed locally**, once the account's copies are on this
+   machine. Start with a dry run and show the user its plan:
+
+   ```bash
+   bash "$HOME/.claude/skills/claude-setup/retire-local-plugins.sh" --dry-run
+   ```
+
+   It refuses, changing nothing, until `dev-skills`, `drawio` and `superpowers` from the account
+   are listed and on disk (a signed-in session downloads them at start), and while the account's
+   `superpowers` comes from another repository than the local one. It removes only what setup
+   made: the `dev-skills` directory marketplace at `~/.claude/dev-skills` and that link, a legacy
+   `localclaude` registration, and the `claude-plugins-official` plugins installed at user scope
+   and switched off, plus the local `superpowers`. An enabled plugin is kept and reported. Once
+   the user agrees, run it without `--dry-run`, then rerun step 2's connector command, since the
+   account's plugins are now the synced ones.
+3. **Check after a full restart** (step 5): `/dev-skills:phase-workflow`,
+   `/drawio:create-diagram` and a `superpowers` skill load, and `claude plugin list` shows them as
+   `@synced`. If the user uploaded a `drawio` skill under claude.ai → Customize → Skills, remove it
+   once `/drawio:create-diagram` works in Cowork.
+
+**Unreleased skill text** loads from a checkout for one session: `claude --plugin-dir <checkout>`.
+A machine without a claude.ai login (an API key setup) uses the command line instead, `claude
+plugin marketplace add rahulragunathan/<repo>` and `claude plugin install <name>@<name>`, and
+turns auto-update on for each marketplace in `/plugin`.
+
+### 4b. The standards in cloud sessions
+
+A cloud environment has no `~/.claude/CLAUDE.md`. Give the user this snippet to paste into each
+cloud environment's **Setup script** field (claude.ai/code, or the Desktop app's environment
+selector under Cloud). It fetches the standards from the public dev-setup repository as data and
+runs nothing it downloads. It runs in its own subshell, so it can follow an existing setup
+script. It replaces `~/.claude/CLAUDE.md`, which a fresh cloud VM does not have, and needs
+github.com, which the default network level allows.
 
 ```bash
-CODE_ROOT="$(dirname -- "$(cd "$HOME/.claude/skills" && pwd -P)")"
-bash "$CODE_ROOT/dev-setup/install-link.sh" "$CODE_ROOT/Plugins/dev-skills" "$HOME/.claude/dev-skills" || exit 1
+# fence: cloud-standards
+( set -eu; export GIT_TERMINAL_PROMPT=0; D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
+  git clone --quiet --bare --depth 1 https://github.com/rahulragunathan/dev-setup "$D/r"
+  for f in standards/core.md standards/claude.md; do
+    [ "$(git -C "$D/r" ls-tree HEAD "$f" | cut -c1-6)" = 100644 ] || { echo "not a file: $f" >&2; exit 1; }
+  done
+  { printf '<!-- dev-setup %s -->\n' "$(git -C "$D/r" rev-parse --short HEAD)"
+    git -C "$D/r" show HEAD:standards/core.md HEAD:standards/claude.md; } > "$D/CLAUDE.md"
+  mkdir -p ~/.claude && mv "$D/CLAUDE.md" ~/.claude/CLAUDE.md )
 ```
 
-Then in Claude Code, using the **literal absolute path** (no quotes, no spaces, and not `~` — the slash command won't expand it):
-
-```text
-/plugin marketplace add /Users/<you>/.claude/dev-skills
-/plugin install dev-skills@dev-skills
-```
-
-**Remove the old `localclaude` registration if this machine has one**, so its skills do not load twice:
-
-```text
-/plugin uninstall localclaude@localclaude-marketplace
-/plugin marketplace remove localclaude-marketplace
-```
-
-Then delete the `~/.claude/localclaude-plugins` symlink once nothing names it.
-
-`enabledPlugins` is written to this machine's `settings.json` (not synced), so each machine enables independently. Check it without printing the file.
+- **Check** in a fresh cloud session: `/context` lists `/root/.claude/CLAUDE.md` under Memory
+  files, and its first line names the commit on dev-setup's `main`.
+- **Refresh:** the environment runs the script again when the script or its network settings
+  change, or when its cache expires after about seven days; a running or restored VM keeps the
+  copy it has. Saving identical text is not a documented refresh.
 
 ### 5. Tell the user to fully restart
 
@@ -258,5 +281,5 @@ coverage was not checked.
 
 - Commands already judged safe → allowlisted (no prompt). Most are read-only; the formatters and test runners are the deliberate exceptions. Everything else still prompts, by design.
 - Always double-quote paths; never `My\ Drive`. Prefer absolute paths over `cd "…" && relative`.
-- Loose skills (drawio, and each setup skill) load via the `~/.claude/skills` symlink that `dev-setup/bootstrap.sh` makes; the `dev-skills` plugin loads via the marketplace in step 4. Both derive from the one `Code` root.
-- Context-heavy plugins (huggingface-skills, firebase, mcp-server-dev, feature-dev, code-simplifier) default OFF per step 2b — re-enable per session when needed.
+- Loose skills (each setup skill) load via the `~/.claude/skills` symlink that `dev-setup/bootstrap.sh` makes; the plugins (`dev-skills`, `drawio`, `superpowers`) come from the claude.ai account (step 4).
+- A plugin not used is not installed; install one on the account when it is needed.
