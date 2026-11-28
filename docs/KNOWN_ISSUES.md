@@ -162,6 +162,126 @@ Keep existing entries in place: remove obsolete managed rules and append missing
 
 ---
 
+<a id="ki-24"></a>
+
+## KI-24 — some plugin-helper tests cannot see the failure they name
+
+**Severity:** Medium
+**Likelihood:** Likely
+**Where:** [deny-plugin-connectors.bats](../claude-setup/tests/deny-plugin-connectors.bats) — `the plugin list is the inventory`
+
+### What happens
+
+The non-synced plugin in the connector fixture has no folder or manifest, so dropping the `scope: synced` filter keeps the test green; root-level `plugin.json` is untested. The retire fake CLI accepts any arguments, the repository-mismatch test asserts only the word superpowers, and the failure test does not check that the run stopped after one call. The cloud test's `mktemp` shim ignores its arguments, so dropping `-d` stays green.
+
+### Steps to reproduce
+
+1. Remove `item.get("scope") == "synced"` from `inventory()`.
+2. Run `deny-plugin-connectors.bats`.
+3. All tests pass. One should fail.
+
+### Example scenario
+
+A regression in a filter or a stop rule ships with a green suite.
+
+### Notes for a fix
+
+Give the non-synced fixture a real folder with servers inside the synced root; add a root `plugin.json` case; make the fake CLI check flag shapes, the mismatch test check both repositories, and the failure test check one call; have the `mktemp` shim require `-d`.
+
+**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** happy path.
+
+---
+
+<a id="ki-21"></a>
+
+## KI-21 — retire-local-plugins trusts its inputs in several edge cases
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Where:** [retire_local_plugins.py](../claude-setup/retire_local_plugins.py) — `def check_account(plugins, manifests):`
+
+### What happens
+
+Several checks are looser than the plan they carry out. The superpowers repository check reads a local copy of any scope, while only user scope is uninstalled. The `@synced` presence check does not require `scope: synced`. The marketplace path is compared as a raw string, so a relative `CLAUDE_CONFIG_DIR` or a trailing slash skips the marketplace while the link still goes. A synced manifest reached through a symlink outside the synced folder is trusted. A local manifest that is valid JSON but not an object, or an `OSError` other than a missing binary (a `claude` that is not executable, an unlink that fails), ends in a traceback. The final `ok: retired` line prints a stray `--scope`.
+
+### Steps to reproduce
+
+1. In the test fixture, set `drawio@synced`'s scope to `user`.
+2. Run `retire-local-plugins.sh --dry-run`.
+3. It accepts drawio as an account plugin. It should refuse.
+
+### Example scenario
+
+A machine in an odd state is migrated on a check that did not really hold, or the run ends in a traceback.
+
+### Notes for a fix
+
+Filter `ids` and the local superpowers to the right scopes; normalise both paths before comparing; apply the synced-root containment `deny_plugin_connectors.py` uses; return a manifest only when it is a dict; catch `OSError` around every CLI call and the unlink; print a label per call rather than a slice.
+
+**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** unusual input.
+
+---
+
+<a id="ki-22"></a>
+
+## KI-22 — one bad server entry in plugin.json hides the rest of the list
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Where:** [deny_plugin_connectors.py](../claude-setup/deny_plugin_connectors.py) — `def servers_of(plugin, folder):`
+
+### What happens
+
+`servers_of()` catches errors around a whole `mcpServers` value, so in a list form the first missing or malformed entry skips every entry after it, and those servers stay undenied. A synced item whose `installPath` is a non-string truthy value also escapes `inventory()`'s checks and ends in a traceback.
+
+### Steps to reproduce
+
+1. Give a synced plugin `"mcpServers": ["./missing.json", {"srv": {"command": "x"}}]`.
+2. Run `deny-plugin-connectors.sh`.
+3. It warns and denies nothing for that plugin. It should warn about `./missing.json` and still deny `plugin:<plugin>:srv`.
+
+### Example scenario
+
+A plugin's connector keeps failing at every start because one sibling entry was broken.
+
+### Notes for a fix
+
+Catch per entry inside `declared()`, still letting `Refused` through; refuse a non-string `installPath` in `inventory()`.
+
+**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** unusual input.
+
+---
+
+<a id="ki-23"></a>
+
+## KI-23 — the cloud snippet's staging file and file join have edge cases
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Where:** [claude-setup/SKILL.md](../claude-setup/SKILL.md) — `# fence: cloud-standards`
+
+### What happens
+
+The snippet writes a fixed name, `~/.claude/.CLAUDE.md.new`: a symlink already there is followed, and two concurrent runs collide. It joins `core.md` and `claude.md` with no separator, so a `core.md` without a final newline glues the next heading onto its last line. A failing `git rev-parse` inside `printf`'s arguments does not stop the run, and writes an empty commit marker.
+
+### Steps to reproduce
+
+1. Create `~/.claude/.CLAUDE.md.new` as a symlink to another file.
+2. Run the snippet.
+3. The other file receives the standards, and `CLAUDE.md` becomes that symlink. It should write a fresh file.
+
+### Example scenario
+
+A setup script on a VM that already has an odd `~/.claude` writes the standards somewhere else.
+
+### Notes for a fix
+
+Create the staging file with `mktemp "$HOME/.claude/.CLAUDE.md.XXXXXX"` and register the trap before it; read the commit into a variable first; put a newline between the two files.
+
+**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** external interference.
+
+---
+
 <a id="ki-04"></a>
 
 ## KI-04 — ROADMAP promises definitions and a queue it does not have

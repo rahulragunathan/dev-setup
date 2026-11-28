@@ -40,6 +40,10 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | High |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
 | [KI-16](KNOWN_ISSUES.md#ki-16) | A deny rule added by hand between runs makes the next run rewrite both files | Likely | Medium |
+| [KI-24](KNOWN_ISSUES.md#ki-24) | Some plugin-helper tests cannot see the failure they name | Likely | Medium |
+| [KI-21](KNOWN_ISSUES.md#ki-21) | Retire-local-plugins trusts its inputs in several edge cases | Rare | Medium |
+| [KI-22](KNOWN_ISSUES.md#ki-22) | One bad server entry in plugin.json hides the rest of the list | Rare | Medium |
+| [KI-23](KNOWN_ISSUES.md#ki-23) | The cloud snippet's staging file and file join have edge cases | Rare | Medium |
 | [KI-04](KNOWN_ISSUES.md#ki-04) | ROADMAP promises definitions and a queue it does not have | Almost always | Low |
 | [KI-06](KNOWN_ISSUES.md#ki-06) | Bootstrap calls any osv-scanner that fails its probe old | Rare | Low |
 | [KI-12](KNOWN_ISSUES.md#ki-12) | The settings helpers trust every writer to the folders they use | Rare | Low |
