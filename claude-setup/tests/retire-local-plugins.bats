@@ -101,6 +101,8 @@ calls() { [ -f "$CALLS" ] && cat "$CALLS" || true; }
   rm -r "$SYNC/drawio-folder"
   run bash "$SCRIPT"
   [ "$status" -eq 1 ] || false
+  [[ "$output" == *"drawio from your claude.ai account is not on this machine yet"* ]] || false
+  [[ "$output" != *Traceback* ]] || false
   [ -z "$(calls)" ] || false
 }
 
