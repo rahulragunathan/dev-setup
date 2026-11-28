@@ -24,20 +24,23 @@ class Refused(Exception):
 
 def listing(*args):
     """Parse a `claude ... --json` listing; refuse rather than read a failure as empty."""
-    run = subprocess.run(["claude", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     try:
+        run = subprocess.run(["claude", *args], capture_output=True, text=True,
+                             stdin=subprocess.DEVNULL)
         if run.returncode != 0:
             raise ValueError
         data = json.loads(run.stdout)
         if not isinstance(data, list) or not all(isinstance(x, dict) for x in data):
             raise ValueError
         return data
+    except FileNotFoundError:
+        raise Refused(1, "refused: claude is not on PATH; nothing changed")
     except ValueError:
         raise Refused(1, f"refused: cannot read `claude {' '.join(args)}`; nothing changed")
 
 
 def synced_manifests(config):
-    """{name: plugin.json} for the account's plugin copies on disk."""
+    """{name: [plugin.json, ...]} for the account's plugin copies on disk."""
     found = {}
     for path in glob.glob(os.path.join(glob.escape(config), "plugins", "synced", "*", "*",
                                        ".claude-plugin", "plugin.json")):
@@ -47,7 +50,7 @@ def synced_manifests(config):
         except (OSError, ValueError):
             continue
         if isinstance(data, dict) and isinstance(data.get("name"), str):
-            found[data["name"]] = data
+            found.setdefault(data["name"], []).append(data)
     return found
 
 
@@ -64,7 +67,11 @@ def check_account(plugins, manifests):
     """Refuse unless every required plugin is listed as synced and its copy is on disk."""
     ids = {p.get("id") for p in plugins}
     for name in REQUIRED:
-        manifest = manifests.get(name)
+        copies = manifests.get(name, [])
+        if len(copies) > 1:
+            raise Refused(1, f"refused: more than one copy of {name} is in the synced folder, so "
+                             f"which one is current is unclear; nothing changed")
+        manifest = copies[0] if copies else None
         if f"{name}@synced" not in ids or manifest is None:
             raise Refused(1, f"refused: {name} from your claude.ai account is not on this machine "
                              f"yet; add it on the account, start a session, and rerun. Nothing "
@@ -72,7 +79,7 @@ def check_account(plugins, manifests):
         print(f"account copy: {name} {manifest.get('version', '?')}")
     local = next((p for p in plugins if p.get("id") == "superpowers" + OFFICIAL), None)
     if local is not None:
-        theirs = manifests["superpowers"].get("repository")
+        theirs = manifests["superpowers"][0].get("repository")
         ours = (local_manifest(local) or {}).get("repository")
         if not theirs or theirs != ours:
             raise Refused(1, f"refused: the account's superpowers is from {theirs!r} and the "
@@ -125,14 +132,21 @@ def run(config, args):
         if dry_run:
             print("would run: claude " + " ".join(call))
             continue
-        if subprocess.run(["claude", *call], stdin=subprocess.DEVNULL).returncode != 0:
+        try:
+            failed = subprocess.run(["claude", *call], stdin=subprocess.DEVNULL).returncode != 0
+        except FileNotFoundError:
+            failed = True
+        if failed:
             raise Refused(1, f"refused: `claude {' '.join(call)}` failed; stopped there")
     for link in links:
         if dry_run:
             print(f"would remove the link {link}")
         else:
             os.unlink(link)
-    print("ok: retired " + ", ".join([" ".join(c[1:4]) for c in calls] + links))
+    if dry_run:
+        print("ok: dry run, nothing changed")
+    else:
+        print("ok: retired " + ", ".join([" ".join(c[1:4]) for c in calls] + links))
     return 0
 
 

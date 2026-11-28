@@ -240,14 +240,17 @@ github.com, which the default network level allows.
 
 ```bash
 # fence: cloud-standards
-( set -eu; export GIT_TERMINAL_PROMPT=0; D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT
+( set -eu; export GIT_TERMINAL_PROMPT=0; D="$(mktemp -d)"; N="$HOME/.claude/.CLAUDE.md.new"
+  trap 'rm -rf "$D" "$N"' EXIT
   git clone --quiet --bare --depth 1 https://github.com/rahulragunathan/dev-setup "$D/r"
   for f in standards/core.md standards/claude.md; do
     [ "$(git -C "$D/r" ls-tree HEAD "$f" | cut -c1-6)" = 100644 ] || { echo "not a file: $f" >&2; exit 1; }
   done
+  mkdir -p ~/.claude
+  # Written beside the target, so the rename is atomic even when /tmp is another filesystem.
   { printf '<!-- dev-setup %s -->\n' "$(git -C "$D/r" rev-parse --short HEAD)"
-    git -C "$D/r" show HEAD:standards/core.md HEAD:standards/claude.md; } > "$D/CLAUDE.md"
-  mkdir -p ~/.claude && mv "$D/CLAUDE.md" ~/.claude/CLAUDE.md )
+    git -C "$D/r" show HEAD:standards/core.md HEAD:standards/claude.md; } > "$N"
+  mv "$N" ~/.claude/CLAUDE.md )
 ```
 
 - **Check** in a fresh cloud session: `/context` lists `/root/.claude/CLAUDE.md` under Memory

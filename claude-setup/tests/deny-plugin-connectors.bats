@@ -239,7 +239,7 @@ denied() { python3 -c 'import json,sys; print("\n".join(e["serverName"] for e in
 run_hooked() {
   local here; here="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
   run python3 -I "$here/hook.py" "$(dirname "$here")/deny_plugin_connectors.py" "$1" -- \
-    "$SETTINGS" "$HOME/.claude/plugins/synced" "${@:2}" < "$LIST"
+    "$SETTINGS" "$HOME/.claude/plugins/synced" "${@:2}"
 }
 
 # A hook script that adds a deniedMcpServers entry: once, or a distinct one on every call.
@@ -347,4 +347,18 @@ calls() { if [ -f "$TEST_TMP/calls" ]; then grep -c "^$1\$" "$TEST_TMP/calls" ||
   [ "$status" -eq 0 ] || false
   [[ "$output" == *"skipped superpowers: no copy on disk"* ]] || false
   [[ "$output" != *"outside the synced folder: superpowers"* ]] || false
+}
+
+@test "a synced plugin listed with no installPath key is skipped, not fatal" {
+  # Fails if a listing that omits the key aborts the whole run with "cannot read the plugin list".
+  python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); p.append({"id":"superpowers@synced","version":"unknown","scope":"synced","enabled":True}); json.dump(p,open(sys.argv[1],"w"))' "$LIST"
+  run bash "$SCRIPT" --keep pdf-viewer
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  denied | grep -qx 'plugin:data:hex'
+}
+
+@test "a usage error is reported before the plugin list is read" {
+  # Fails if a bad argument on a machine where the listing fails exits 1, not 64.
+  FAKE_CLAUDE_FAIL=1 run bash "$SCRIPT" --bogus
+  [ "$status" -eq 64 ] || false
 }

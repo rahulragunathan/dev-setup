@@ -52,6 +52,7 @@ republish() {
   [ -s "$TEST_TMP/made" ] || false
   [ -z "$(ls -A "$TMPDIR")" ] || false
   [ "$(ls -A "$HOME")" = .claude ] || false
+  [ "$(ls -A "$HOME/.claude")" = CLAUDE.md ] || false
 }
 
 @test "a failed clone exits non-zero and leaves CLAUDE.md alone" {

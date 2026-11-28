@@ -1,14 +1,15 @@
 """Deny the MCP servers of claude.ai-synced plugins in settings.json.
 
 Run by deny-plugin-connectors.sh as
-`python3 -I deny_plugin_connectors.py SETTINGS SYNCED [--keep PLUGIN]...`, with the output of
-`claude plugin list --json` on stdin; see that script for the exit codes.
+`python3 -I deny_plugin_connectors.py SETTINGS SYNCED [--keep PLUGIN]...`; it reads the synced
+plugins from `claude plugin list --json`. See that script for the exit codes.
 """
 import contextlib
 import json
 import os
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -56,18 +57,23 @@ def current_bytes(path):
         return None
 
 
-def inventory(text):
-    """Return [(plugin, install path)] for every synced plugin in `claude plugin list --json`."""
+def inventory():
+    """Return [(plugin, install path)] for every synced plugin in `claude plugin list --json`.
+    A failed listing is refused, never read as an empty one."""
     try:
-        items = json.loads(text)
+        run = subprocess.run(["claude", "plugin", "list", "--json"], capture_output=True,
+                             text=True, stdin=subprocess.DEVNULL)
+        if run.returncode != 0:
+            raise ValueError
+        items = json.loads(run.stdout)
         if not isinstance(items, list):
             raise ValueError
-        return [(item["id"][: -len("@synced")], item["installPath"]) for item in items
+        return [(item["id"][: -len("@synced")], item.get("installPath") or "") for item in items
                 if isinstance(item, dict) and item.get("scope") == "synced"
                 and str(item.get("id", "")).endswith("@synced")]
-    except (ValueError, KeyError, TypeError):
-        raise Refused(1, "refused: cannot read the plugin list (claude plugin list --json gave no "
-                         "list); nothing changed")
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Refused(1, "refused: cannot read the plugin list (claude plugin list --json failed "
+                         "or gave no list); nothing changed")
 
 
 def server_map(data):
@@ -147,9 +153,9 @@ def parse(args):
     return keep
 
 
-def run(settings_path, synced, args, listing):
+def run(settings_path, synced, args):
     keep = parse(args)
-    plugins = inventory(listing)
+    plugins = inventory()
     # Resolved once, so a linked settings file is written through instead of replaced by a file.
     settings_path = os.path.realpath(settings_path)
     root = os.path.realpath(synced)
@@ -203,7 +209,7 @@ def run(settings_path, synced, args, listing):
 
 def main(argv):
     try:
-        return run(argv[0], argv[1], argv[2:], sys.stdin.read())
+        return run(argv[0], argv[1], argv[2:])
     except Refused as refusal:
         print(refusal, file=sys.stderr)
         return refusal.code

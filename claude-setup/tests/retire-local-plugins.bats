@@ -184,3 +184,27 @@ calls() { [ -f "$CALLS" ] && cat "$CALLS" || true; }
   [ ! -e "$TEST_TMP/HIJACKED" ] || false
   [ "$status" -eq 0 ] || false
 }
+
+@test "two copies of one account plugin on disk stop the run" {
+  # Fails if a stale revision folder can stand in for the current copy in the checks.
+  mkdir -p "$SYNC/superpowers~old/.claude-plugin"
+  printf '{"name":"superpowers","version":"1.0.0","repository":"https://github.com/someone-else/superpowers"}\n' > "$SYNC/superpowers~old/.claude-plugin/plugin.json"
+  run bash "$SCRIPT"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"more than one copy of superpowers"* ]] || false
+  [ -z "$(calls)" ] || false
+}
+
+@test "a dry run says it changed nothing" {
+  # Fails if a dry run's last line reports plugins as retired.
+  run bash "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ] || false
+  [[ "${lines[${#lines[@]}-1]}" == "ok: dry run, nothing changed" ]] || false
+}
+
+@test "no claude on PATH is a clean refusal" {
+  # Fails if a missing CLI ends in a Python traceback instead of exit 1 with a message.
+  PATH="/usr/bin:/bin" run /bin/bash "$SCRIPT"
+  [ "$status" -eq 1 ] || false
+  [[ "$output" == *"claude is not on PATH"* && "$output" != *Traceback* ]] || false
+}
