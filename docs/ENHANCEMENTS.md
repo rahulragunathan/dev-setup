@@ -4,32 +4,29 @@ Moved from localclaude at `7d7272d` when this skill got its own repo. IDs are un
 
 ---
 
-<a id="enh-15"></a>
+<a id="enh-18"></a>
 
-## ENH-15 — install dev-skills from GitHub, and give cloud sessions the standards
+## ENH-18 — print the Communication section for the claude.ai Instructions box
 
-**Priority:** High · **Effort:** ~1 day
-**Where:** [claude-setup/SKILL.md](../claude-setup/SKILL.md) — `### 4. Register the`
+**Priority:** Low · **Effort:** ~1 hour
+**Where:** [claude-setup/SKILL.md](../claude-setup/SKILL.md) — `### 4b. The standards in cloud sessions`
 
 ### What it is
 
-`claude-setup` registers dev-skills as a local directory marketplace, which cloud sessions cannot
-see, and cloud sessions never load `~/.claude/CLAUDE.md`. Register the public
-`rahulragunathan/dev-skills` repository as a GitHub marketplace instead, with an update step;
-add a cloud-environment setup script that installs the standards; and print the Communication
-section for the claude.ai Instructions box.
+Have `claude-setup` print the standards' Communication section, ready to paste into the
+claude.ai profile's Instructions box, so chats on claude.ai follow the same writing rules.
 
 ### Why it matters
 
-The user's standards and skills are missing from Claude Code on the web and in cloud sessions.
+Cloud Code sessions now get the standards through their setup script (1.5.0); claude.ai chats
+still get none.
 
 ### Notes for the work
 
-Programme step 6a. The user's GitHub connector reaches dev-setup from cloud sessions; confirm the
-setup script runs with the same access before relying on it. Auto-update is off for third-party
-marketplaces, so the update step runs from `claude-setup`.
+The part of ENH-15 that 1.5.0 did not do. Extract the section from `standards/core.md` by its
+heading, so the text has one home.
 
-**Source:** the user, 2026-11-24.
+**Source:** gpt-6.2-astra:high — plan review (C-19), plugins-from-account phase, 2026-11-28.
 
 ---
 

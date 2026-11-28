@@ -162,37 +162,6 @@ Keep existing entries in place: remove obsolete managed rules and append missing
 
 ---
 
-<a id="ki-17"></a>
-
-## KI-17 — a plugin manifest without an mcpServers wrapper is reported as malformed
-
-**Severity:** Medium
-**Likelihood:** Rare
-**Where:** [deny_plugin_connectors.py](../claude-setup/deny_plugin_connectors.py) — `def servers_of(synced, plugin):`
-
-### What happens
-
-`servers_of()` reads servers only from an `mcpServers` object. Claude Code also accepts a manifest whose top level is the server map itself; for that form the helper warns that the manifest is malformed and denies none of its connectors.
-
-### Steps to reproduce
-
-1. Put `{"hex":{"type":"http","url":"https://example.com/mcp"}}` in
-   `.claude/plugins/synced/account/data/.mcp.json` in a fresh HOME.
-2. Run `deny-plugin-connectors.sh data`. It warns `skipped a malformed manifest for data` and adds
-   nothing. Expected: `plugin:data:hex` denied.
-
-### Example scenario
-
-A synced plugin ships its connectors in the top-level form; they keep loading.
-
-### Notes for a fix
-
-Accept both map forms, and test both against the same expected entry.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** unusual input.
-
----
-
 <a id="ki-04"></a>
 
 ## KI-04 — ROADMAP promises definitions and a queue it does not have
@@ -448,3 +417,37 @@ A later edit drops `-I` from the heredoc call that reads the target; every test 
 Exercise each of the three Python calls on its own, each with a planted module it really imports.
 
 **Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-skills 2.2.0 phase review pass 6, 2026-11-23.
+
+---
+
+<a id="ki-20"></a>
+
+## KI-20 — bootstrap leaves a dangling Codex link once drawio moves out of Skills
+
+**Severity:** Low
+**Likelihood:** Rare
+**Where:** [bootstrap.sh](../bootstrap.sh) — `for d in "$SKILLS"/*/; do`
+
+### What happens
+
+drawio 2.0.0 moves the drawio folder from `Skills/` to `Plugins/`. bootstrap links each `Skills/`
+folder into `CODEX_SKILLS_DIR`, so a fresh run no longer gives Codex drawio, and a link an
+earlier run made now points at nothing.
+
+### Steps to reproduce
+
+1. Run `bootstrap.sh` with `CODEX_SKILLS_DIR` set while `Skills/drawio` exists.
+2. Move `Skills/drawio` to `Plugins/drawio` and run it again.
+3. `CODEX_SKILLS_DIR/drawio` dangles, and nothing reports it. Expected: Codex gets drawio from
+   its plugin, and the old link is removed.
+
+### Example scenario
+
+No Mac sets `CODEX_SKILLS_DIR` today, so nothing dangles yet; Codex setup is where it would.
+
+### Notes for a fix
+
+Codex setup (programme step 7) installs drawio as a plugin through the ChatGPT app, as Claude
+gets it from the claude.ai account, and removes links in `CODEX_SKILLS_DIR` whose target is gone.
+
+**Source:** gpt-6.2-astra:high — plan review (C-08), plugins-from-account phase, 2026-11-28. **Path:** unusual input.
