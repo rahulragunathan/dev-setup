@@ -71,50 +71,6 @@ close the entry when none is left.
 
 ---
 
-<a id="ki-25"></a>
-
-## KI-25 — retire-local-plugins refuses once the account sync keeps an older copy
-
-**Severity:** High
-**Likelihood:** Almost Always
-**Path:** Happy Path
-**Area:** Code
-**Where:** [retire_local_plugins.py](../claude-setup/retire_local_plugins.py) — `def synced_manifests(config):`
-
-### What Happens
-
-`synced_manifests()` finds the account's copies by searching
-`plugins/synced/*/*/.claude-plugin/plugin.json`. The account sync keeps each older release on
-disk beside the new one (`dev-skills`, `dev-skills~g2`, `dev-skills~g3`), so after a plugin's
-second release the search finds several copies of one name, and step 4 refuses with "more than
-one copy of dev-skills is in the synced folder". `claude plugin list --json` already names the
-copy in use, in each synced plugin's `installPath`.
-
-### Steps To Reproduce
-
-1. Add a plugin on the claude.ai account, then release it twice, so the synced folder holds
-   `<name>`, `<name>~g2` and `<name>~g3`.
-2. Run `bash claude-setup/retire-local-plugins.sh --dry-run`.
-3. It refuses with "more than one copy of `<name>` is in the synced folder" and retires nothing.
-
-### Example Scenario
-
-On a fresh Mac, set up after dev-skills has had a few releases, step 4 never runs, so the old
-local `dev-skills` registration keeps shadowing the account copy.
-
-### Notes For A Fix
-
-Read each required plugin's manifest from the `installPath` that `claude plugin list --json`
-reports for `<name>@synced`, as `deny_plugin_connectors.py` already does, and drop the folder
-search. Test first: a fake synced folder holding three generations, where the listed
-`installPath` names the newest. In the same pass, fix the retirement summary, which prints each
-command ending in a bare `--scope` (gemini-4-neon-high, neon-c1-15).
-
-**Source:** the user's `/claude-setup` run, 2026-11-29. Neither reviewer found it in the review
-the same day.
-
----
-
 <a id="ki-26"></a>
 
 ## KI-26 — Step 2b says to edit ~/.claude.json with jq, which prints or empties it

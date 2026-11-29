@@ -9,6 +9,22 @@ repo.
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-11-29
+
+### Fixed
+
+- **`KI-25`: step 4 refused once the account sync kept an older copy.** The sync leaves an older
+  release's folder beside the new one, so `retire-local-plugins.sh` found two copies of
+  `dev-skills` and stopped. It now takes the copy `claude plugin list` names by its install
+  path, and when a local install hides that path it skips the folders the sync lists as stale
+  in its `manifest.json`.
+- The retirement summary no longer cuts each call off after `--scope`.
+
+### Changed
+
+- README says the repository is a personal setup, public so cloud sessions can read it, and not
+  meant for reuse.
+
 ## [1.5.2] - 2026-11-29
 
 ### Fixed
