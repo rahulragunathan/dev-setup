@@ -71,47 +71,6 @@ close the entry when none is left.
 
 ---
 
-<a id="ki-26"></a>
-
-## KI-26 — Step 2b says to edit ~/.claude.json with jq, which prints or empties it
-
-**Severity:** High
-**Likelihood:** Likely
-**Path:** Happy Path
-**Area:** Code
-**Where:** [SKILL.md](../claude-setup/SKILL.md) — `so edit it **key-scoped** (`
-
-### What Happens
-
-Step 2b sets `"autoUpdates": true` in `~/.claude.json`, and says to do it "key-scoped (`jq` or
-`python3 -I` setting just that key)". That file holds account tokens and is on the do-not-read
-list. A bare `jq '.autoUpdates = true' ~/.claude.json` prints the whole file into the
-transcript, and the obvious way to save it, `jq … ~/.claude.json > ~/.claude.json`, empties
-the file before `jq` reads it. Every other settings edit in this skill goes through a helper
-that never prints the file.
-
-### Steps To Reproduce
-
-1. In a fixture `HOME`, write a `~/.claude.json` with a fake token and `"autoUpdates": false`.
-2. Follow step 2b with `jq`, as written.
-3. The fake token appears in the output; with the redirect, the file is left empty.
-
-### Example Scenario
-
-An agent running `/claude-setup` on a new Mac follows step 2b with `jq` and pastes the account's
-OAuth state into the session transcript.
-
-### Notes For A Fix
-
-Add `set-auto-updates.sh` with a Python module beside it, run with `python3 -I`, that sets the
-one key by an atomic replace and prints only `ok` or the reason it refused. Step 2b calls it.
-Test first: a fixture file with a fake token; the helper's output must not contain it, and
-every other key must survive.
-
-**Source:** gemini-4-neon-high (neon-c1-3) — repo review, roadmap reset 2026-11-29.
-
----
-
 <a id="ki-27"></a>
 
 ## KI-27 — install-standards.sh and install-link.sh can lose an atomic replace

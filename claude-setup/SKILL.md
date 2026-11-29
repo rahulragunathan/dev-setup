@@ -127,7 +127,13 @@ use is simply not installed (step 4 uninstalls the ones earlier setups left swit
   `mlx-last-model`, all under `~/.claude/`. Nothing reads them since that skill was archived.
 - `~/.claude/commands/use-anthropic.md`, `~/.claude/commands/use-ollama.md` — obsolete; their `cp settings.*.json → settings.json` would clobber the allowlist/hooks, and the source files they copy no longer exist.
 
-**Background auto-updates ON** — ensure `"autoUpdates": true` in `~/.claude.json` (top level). This file holds machine state and per-project permission grants, so edit it **key-scoped** (`jq` or `python3 -I` setting just that key — never rewrite or template the whole file). A legacy `autoUpdates: false` leaves the install silently going stale; the user's standard is auto-update on.
+**Background auto-updates ON** — the user's standard. A legacy `autoUpdates: false` in `~/.claude.json` leaves the install silently going stale. That file holds account tokens and machine state, so **never open, print or edit it by hand**; the helper sets the one key, keeps the rest, and prints only its result:
+
+```bash
+bash "$HOME/.claude/skills/claude-setup/set-auto-updates.sh"
+```
+
+Exit 0 is done or already on; 1 means the file is not a JSON object or could not be replaced, and nothing changed (tell the user; do not open it); 2 means Claude Code has not written the file yet; 3 means the file changed while it ran, so rerun.
 
 Finish with the usual reminder: changes take effect only after a full Cmd+Q + reopen.
 
