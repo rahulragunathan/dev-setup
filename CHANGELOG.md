@@ -9,6 +9,14 @@ repo.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-29
+
+### Added
+
+- **`KI-25`** filed: `retire-local-plugins.sh` refuses once the account sync keeps an older copy
+  of a plugin beside the new one, so step 4 cannot run on a fresh Mac after a plugin's second
+  release.
+
 ## [1.5.0] - 2026-11-28 — plugins from the claude.ai account
 
 ### Changed
