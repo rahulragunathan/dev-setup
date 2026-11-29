@@ -9,6 +9,15 @@ repo.
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-11-29
+
+### Fixed
+
+- **`KI-26`: step 2b told the agent to edit `~/.claude.json` with `jq`.** That file holds account
+  tokens: a bare `jq` prints it into the transcript, and `jq … > ~/.claude.json` empties it.
+  The new `set-auto-updates.sh` sets `"autoUpdates": true` and nothing else, replaces the file
+  atomically, keeps it private, and prints only its result. Step 2b calls it.
+
 ## [1.5.3] - 2026-11-29
 
 ### Fixed

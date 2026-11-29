@@ -26,10 +26,12 @@ teardown() { [ -n "${TEST_TMP:-}" ] && rm -rf "$TEST_TMP"; }
   grep -q 'python3' "$SKILL"
 }
 
-@test "step 2b's key-scoped edit names isolated Python" {
-  # Fails if the ~/.claude.json edit guidance names Python without -I.
-  line="$(grep -F 'Background auto-updates ON' "$SKILL")"
-  [[ "$line" == *'`python3 -I`'* ]] || false
+@test "step 2b sets autoUpdates through the helper, never by hand" {
+  # Fails if step 2b tells the agent to edit ~/.claude.json itself, as with jq, which prints the
+  # file's tokens or empties it (KI-26), or stops calling the helper.
+  step="$(awk '/^### 2b\./{p=1} /^### 2c\./{p=0} p' "$SKILL")"
+  [[ "$step" == *'set-auto-updates.sh'* ]] || false
+  [[ "$step" != *'`jq`'* ]] || false
 }
 
 @test "step 2's quiet check never imports from the caller's PYTHONPATH" {
