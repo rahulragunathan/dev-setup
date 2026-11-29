@@ -36,6 +36,7 @@ Most severe first, and within a severity the most likely first. Both scales and 
 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
+| [KI-25](KNOWN_ISSUES.md#ki-25) | Retire-local-plugins refuses once the account sync keeps an older copy | Almost Always | High |
 | [KI-07](KNOWN_ISSUES.md#ki-07) | A new target's staged copy can be read or replaced before it is published | Rare | High |
 | [KI-05](KNOWN_ISSUES.md#ki-05) | Install-standards.sh has edge cases at the target and in file modes | Rare | High |
 | [KI-03](KNOWN_ISSUES.md#ki-03) | The private-folder helper still reports "no folders are blocked" when it cannot know | Likely | Medium |
