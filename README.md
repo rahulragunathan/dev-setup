@@ -17,11 +17,15 @@ are their own repos under `Code/Skills/`.
 
 ## New machine
 
+Before you start, install what `bootstrap.sh` and the skills assume: [Homebrew](https://brew.sh),
+`python3` (`xcode-select --install` provides it), and the Claude Code CLI, signed in.
+`bootstrap.sh` installs the rest with Homebrew.
+
 1. Let Google Drive sync `Code/`. This repo sits at `Code/dev-setup`, and the skill repos at
    `Code/Skills/<name>`.
 2. Run `bash "<Code>/dev-setup/bootstrap.sh"`. Set `CODEX_SKILLS_DIR` to link the skills into
-   Codex too. If `Code/Skills/claude-setup` is a real folder, it is the retired repo: move it to
-   `Code/Skills/Archive` first, or bootstrap stops.
+   Codex too. If `Code/Skills/claude-setup` is a real folder, it is the retired repo: move it out
+   of `Code/Skills` first, or bootstrap stops.
 3. Quit and reopen Claude Code (Cmd+Q, not Reload Window) and Codex.
 4. In Claude Code, run `/claude-setup`.
 5. Run `/claude-backup` to install the transcript backup.

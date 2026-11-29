@@ -9,6 +9,45 @@ repo.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-11-29
+
+### Fixed
+
+- **A missing private-folder list was reported as "no folders are blocked"**, though the deny
+  rules from an earlier run stay in place. `blocked_folders.py` now says the earlier rules are
+  kept, and step 2c tells the two cases apart, as step 6 already did. This was `KI-03`.
+- **README's new-machine steps left out what `bootstrap.sh` needs first**: Homebrew, `python3`
+  and the Claude Code CLI. They are listed before step 1.
+- **REFERENCE.md said `rm -rf` on home and absolute paths is denied outright.** The deny rules
+  match only `/` and `~` themselves; other paths are prompted, never denied. It now says so.
+- **REFERENCE.md's facts about approvals and reloads were out of date.** "Always allow" clicks
+  are saved in the project's `.claude/settings.local.json`, not `~/.claude.json`, and a full
+  restart is now the user's rule rather than the only way settings load.
+- `bootstrap.sh` and README sent a retired `Skills/claude-setup` folder to `Skills/Archive`,
+  which no longer exists; they now say to move it out of `Skills`.
+
+### Changed
+
+- **The roadmap was reset after a fresh review** by gpt-6.2-sol:high and gemini-4-neon-high,
+  which did not see the old roadmap. `KI-25` and `ENH-18` carry over; `KI-26` is new, and
+  `KI-27` to `KI-33` are grouped entries that each list the findings and old IDs they hold.
+- `AGENTS.md` records two decisions the review raised again: the allowlist trusts the user's own
+  repos, and cloud sessions take the standards from `main`'s tip.
+- `docs/PHASE_RECORD.md` reads "No phase in flight." again.
+
+### Removed
+
+Closed in the roadmap reset:
+
+- Found again and now part of a grouped entry: `KI-05`, `KI-07` (in `KI-27`); `KI-12` to
+  `KI-15` (in `KI-28`); `KI-19` (in `KI-29`); `KI-21` to `KI-23` (in `KI-30`); `KI-06` (in
+  `KI-31`); `KI-08`, `KI-24` (in `KI-33`).
+- Below the bar and not found again: `KI-16` (a rewrite, not a loss), `KI-18`.
+- No longer needed: `KI-04` (the roadmap it described is replaced), `KI-20` (Codex setup
+  installs drawio as a plugin), `UNK-03` (answered by the REFERENCE fixes above), `UNK-05`
+  (bootstrap makes the link on each Mac).
+- Tests-only, below the bar: `ENH-11`, `ENH-14`, `ENH-16`, `ENH-17`.
+
 ## [1.5.1] - 2026-11-29
 
 ### Added

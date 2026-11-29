@@ -33,7 +33,7 @@ run that stops between them leaves its new rules unrecorded, which only over-blo
 recovery branches, record headers and staging folders each found new rare ways for them to remove
 a rule the user wrote, and each fix added machinery the next pass attacked. The happy path never
 needed them. The one case the simple order gets wrong needs a crash between the two writes and
-then a hand-written copy of an old rule (KI-15).
+then a hand-written copy of an old rule (KI-28).
 
 **claude-setup lives here, not in its own repo.** It was the only setup skill that installs the
 standards, so it moved beside them. Its history up to v3.1.0 stays in the archived
@@ -46,3 +46,12 @@ while it is resident: a skill you have to invoke cannot stop you doing something
 know was forbidden. The procedures that could move already have owners (`phase-workflow`,
 `design-review`, `external-review`), so a new skill would be a second home for material that
 already has an owner.
+
+**The allowlist trusts the user's own repos.** `find` is allow-listed although `-delete` and
+`-exec` write, and `npx` can fetch a package. The allowlist is a prompt-reduction list, not a
+security boundary (`claude-setup/REFERENCE.md`), and these are the user's own projects on a
+single-user machine. Both reviewers raised it again in the 2026-11-29 review; kept.
+
+**Cloud sessions take the standards from `main`'s tip.** The cloud snippet clones the default
+branch, not a pinned tag, so a merged change reaches the next cloud session with no release
+step. A merge is the user's sign-off, which is the gate that matters here.

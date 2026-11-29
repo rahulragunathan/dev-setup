@@ -146,6 +146,9 @@ J
   run_script
   [ "$status" -eq 2 ]
   [[ "$output" == *"not set up: no list at $LIST"* ]] || false
+  # Red if it claims nothing is blocked while the earlier rules are still in place.
+  [[ "$output" == *"deny rules from an earlier run are kept"* ]] || false
+  [[ "$output" != *"no folders are blocked"* ]] || false
   cmp "$TEST_TMP/before" "$SETTINGS"
 }
 

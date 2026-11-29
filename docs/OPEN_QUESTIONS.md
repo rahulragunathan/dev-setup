@@ -1,57 +1,25 @@
 # Open Questions
 
-Moved from the claude-setup repo when that skill moved into dev-setup. IDs are unchanged and are never reused.
+Things not yet settled, decisions first. [ROADMAP.md](ROADMAP.md) carries the one-line index;
+this file carries the reasoning.
 
----
+These are not work items. Each is a decision waiting to be made, a gap in what the tests
+prove, or a risk knowingly carried. An entry that turns out to describe defined wrong
+behavior with a known fix is a bug — move it to [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-<a id="unk-03"></a>
+Each entry has a stable ID. When one is settled it leaves this file: into the code plus a
+CHANGELOG entry if it changed anything, into KNOWN_ISSUES or ENHANCEMENTS if it became work,
+or into "Decisions taken and not taken" in [AGENTS.md](../AGENTS.md) if the answer was to do
+nothing. IDs are never reused.
 
-## UNK-03 — verify the installed Claude Code permission behavior
+## Kind
 
-**Kind:** Verification
+`roadmap.py check` reads these levels from the template bundled with `project-docs`, and
+refuses any other Kind, and checks that open questions follow its row order. In a project's own
+copy this table is for reading: editing it changes nothing.
 
-### The question
-
-The [current permission reference](https://code.claude.com/docs/en/permissions) documents
-`Bash(cmd*)` as a broader wildcard and `Bash(cmd:*)` as equivalent to `Bash(cmd *)`.
-Setup now follows that contract. The installed extension's actual prompt behavior has not
-been verified in an isolated session.
-
-### Why it matters
-
-The docs must not treat a broader wildcard as inert. Runtime matching and extension reload
-behavior can also differ by version, so documentation alone cannot establish this machine's
-behavior.
-
-### What would settle it
-
-Write both forms into a scratch configuration, start an isolated session, and observe command
-matching without changing the user's live configuration. Record the CLI and extension versions.
-
-**Source:** gpt-6-astra — phase review pass 5, 2026-09-08; documentation checked during the
-2026-09-10 adversarial review. Live permission-session verification remains open.
-
-<a id="unk-05"></a>
-
-## UNK-05 — does Drive sync the `Skills/claude-setup` link to another machine?
-
-**Kind:** Verification
-
-### The question
-
-`bootstrap.sh` makes `Code/Skills/claude-setup` a symlink into `dev-setup/claude-setup`. That
-link sits inside a synced Drive folder. Whether Google Drive skips it, copies it as a link, or
-turns it into a real folder on a second machine is untested.
-
-### Why it matters
-
-If Drive turns it into a real folder, bootstrap on that machine refuses with the "retired repo"
-message, which is then misleading. If it copies the link as it is, the absolute path may not
-exist there, and bootstrap replaces it as it should.
-
-### What would settle it
-
-After the first bootstrap on this machine, look at `Code/Skills/claude-setup` on a second machine
-before running bootstrap there, with `ls -la`.
-
-**Source:** final review of the standards split, 2026-11-18.
+| Kind | Means |
+| ------ | ------- |
+| **Decision** | The code does something defensible, but nobody has chosen whether it is right. Asks for an answer. |
+| **Verification** | The behavior is probably correct and nothing proves it. Asks for a test, or a deliberate acceptance. |
+| **Risk** | Known, understood, accepted for now. Asks for nothing until circumstances change. |
