@@ -210,3 +210,37 @@ calls() { [ -f "$CALLS" ] && cat "$CALLS" || true; }
   [ "$status" -eq 1 ] || false
   [[ "$output" == *"claude is not on PATH"* && "$output" != *Traceback* ]] || false
 }
+
+# A second, newer dev-skills folder beside the first, as the sync leaves after a release.
+newer_dev_skills() {
+  mkdir -p "$SYNC/dev-skills-g3-folder/.claude-plugin"
+  printf '{"name":"dev-skills","version":"2.4.1","repository":"https://github.com/rahulragunathan/dev-skills"}\n' \
+    > "$SYNC/dev-skills-g3-folder/.claude-plugin/plugin.json"
+}
+
+@test "an older copy the sync marks stale is ignored" {
+  # Fails if a folder the account sync lists in staleDirs counts as a second copy (KI-25).
+  newer_dev_skills
+  printf '{"plugins":[],"staleDirs":["dev-skills-folder"]}\n' > "$SYNC/manifest.json"
+  run bash "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"account copy: dev-skills 2.4.1"* ]] || false
+}
+
+@test "the install path the CLI lists picks the copy in use" {
+  # Fails if the folder search overrides the copy `claude plugin list` names (KI-25).
+  newer_dev_skills
+  edit_list 'next(x for x in p if x["id"] == "dev-skills@synced")["installPath"] = "'"$SYNC"'/dev-skills-g3-folder"'
+  run bash "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"account copy: dev-skills 2.4.1"* ]] || false
+}
+
+@test "the retirement summary names each call without a dangling scope flag" {
+  # Fails if the summary cuts each call off after `--scope`.
+  run bash "$SCRIPT"
+  [ "$status" -eq 0 ] || false
+  [[ "${lines[${#lines[@]}-1]}" == "ok: retired "* ]] || false
+  [[ "${lines[${#lines[@]}-1]}" != *"--scope"* ]] || false
+  [[ "${lines[${#lines[@]}-1]}" == *"uninstall firebase@claude-plugins-official"* ]] || false
+}

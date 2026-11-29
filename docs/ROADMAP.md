@@ -28,7 +28,7 @@ reused. Nothing here looks backward — completed phases are CHANGELOG releases.
 ## Status
 
 Plugins now come from the claude.ai account on both Macs. Next are two fixes to
-`/claude-setup`, KI-25 and KI-26, then Codex and Antigravity setup. The rest is edge cases,
+`/claude-setup`, KI-26, then Codex and Antigravity setup. The rest is edge cases,
 grouped by the script they touch.
 
 ## Known Issues
@@ -37,7 +37,6 @@ Most severe first, and within a severity the most likely first. Both scales and 
 
 | ID | Issue | Likelihood | Severity |
 | ---- | ------- | ---------- | ---------- |
-| [KI-25](KNOWN_ISSUES.md#ki-25) | retire-local-plugins refuses once the account sync keeps an older copy | Almost Always | High |
 | [KI-26](KNOWN_ISSUES.md#ki-26) | Step 2b says to edit ~/.claude.json with jq, which prints or empties it | Likely | High |
 | [KI-27](KNOWN_ISSUES.md#ki-27) | install-standards.sh and install-link.sh can lose an atomic replace | Rare | High |
 | [KI-28](KNOWN_ISSUES.md#ki-28) | Edge cases in the settings helpers | Rare | High |

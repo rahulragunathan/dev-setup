@@ -4,6 +4,10 @@ Private setup for this user's machines. This repo holds the first step on a new 
 global standards for every coding agent, and the Claude Code setup skill. The other setup skills
 are their own repos under `Code/Skills/`.
 
+**This is a personal setup, not meant for reuse.** It is public so cloud Claude Code sessions can
+read the standards directly. It encodes one person's machines, folders and plugins; take ideas
+from it, but expect to change most of it.
+
 | Path | What it is |
 | --- | --- |
 | `bootstrap.sh` | Links the skills, `claude-setup` included, so Claude Code and Codex can load them, and installs the shared tools |
