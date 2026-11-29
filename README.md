@@ -28,7 +28,7 @@ are their own repos under `Code/Skills/`.
 6. Run `/project-env` in each project that needs a Python or Node environment.
 
 `bootstrap.sh` is safe to rerun. It does only what must happen before any skill can load. Tool
-configuration, including registering the dev-skills plugin, belongs to each tool's setup skill.
+configuration, including moving plugins to the claude.ai account, belongs to each tool's setup skill.
 
 ## Markdown lint in VS Code
 

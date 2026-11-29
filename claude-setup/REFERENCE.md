@@ -24,10 +24,12 @@ Why each rule in `SKILL.md` exists, and how to debug "I allow-listed it but stil
 
 ## Plugin & skills loading
 
-- **Two load paths.** Loose skills (`drawio` and each setup skill) load via the `~/.claude/skills` → Drive `Skills/` **symlink** that `dev-setup/bootstrap.sh` makes (every subfolder with a top-level `SKILL.md`). The `dev-skills` plugin loads from a **local marketplace**: its own repo under Drive `Plugins/`, reached through the `~/.claude/dev-skills` symlink. A plugin folder is not picked up by the skills symlink because it has no top-level `SKILL.md`, so nothing loads twice.
+- **Two load paths.** Loose skills (each setup skill: `claude-backup`, `local-models`, `project-env`, `claude-setup`) load via the `~/.claude/skills` → Drive `Skills/` **symlink** that `dev-setup/bootstrap.sh` makes (every subfolder with a top-level `SKILL.md`). Plugins (`dev-skills`, `drawio`, `superpowers`) come from the **claude.ai account**: added there once, they sync to `~/.claude/plugins/synced/` on every signed-in machine, and to Cowork and cloud sessions. The checkouts under Drive `Plugins/` are for development only; `claude --plugin-dir <checkout>` loads one for a session.
 - **Plugin skills are namespaced** in Claude Code (`/dev-skills:phase-workflow`); the global standards name them that way too (`dev-skills:phase-workflow`, `superpowers:brainstorming`). Each mention says where a rule's detail lives, so the rule still holds for a tool that cannot load the skill.
-- **`enabledPlugins` is machine-local.** It lives in that machine's `settings.json` and is not synced — so each machine runs `/plugin marketplace add` + `/plugin install` once. This is intentional (lets a machine opt out).
-- **Local marketplace.** `Plugins/dev-skills/.claude-plugin/marketplace.json` declares the `dev-skills` marketplace and lists the plugin with `source: "./"`. Re-run `/plugin marketplace add` after moving the folder.
+- **Account plugins update themselves.** A marketplace added on claude.ai with **Sync automatically** on follows its GitHub repository; a signed-in session downloads new versions at start, then asks for `/reload-plugins`. A plugin updates only when its `plugin.json` version changes.
+- **A local install of the same name wins.** While a plugin is installed locally, its synced copy is listed as not loaded (`claude plugin list --json` shows it with version `unknown` and no install path). That is why `retire-local-plugins.sh` removes the local installs once the synced copies are on disk.
+- **A plugin not used is not installed.** Earlier versions kept eleven `claude-plugins-official` plugins installed but switched off, to save the context their skill descriptions cost. With every plugin on the account, the simpler rule is to install only what is used.
+- **Connector denial is per machine.** `deny-plugin-connectors.sh` writes this Mac's `deniedMcpServers`; cloud sessions do not read it.
 
 ## Why these specific commands
 

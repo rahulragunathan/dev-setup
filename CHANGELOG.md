@@ -9,6 +9,37 @@ repo.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-28 — plugins from the claude.ai account
+
+### Changed
+
+- **Plugins come from the claude.ai account (step 4).** `dev-skills`, `drawio` and `superpowers`
+  are added once on the account, which syncs them to every signed-in machine, Cowork and cloud
+  sessions, and updates them after each release. The new `retire-local-plugins.sh` removes what
+  earlier setups installed locally: the `dev-skills` directory marketplace and its
+  `~/.claude/dev-skills` link, a legacy `localclaude` registration, and the
+  `claude-plugins-official` plugins installed but switched off, plus the local `superpowers`. It
+  refuses until the account's copies are on disk, and while the account's `superpowers` comes
+  from another repository; it keeps an enabled plugin and reports it; `--dry-run` shows the plan.
+  This closes ENH-15, apart from the Instructions-box text, now ENH-18.
+- **`deny-plugin-connectors.sh` is generic.** It denies the connectors of every synced plugin,
+  found through `claude plugin list --json`, except the ones passed with `--keep`; step 2 runs it
+  as `--keep pdf-viewer`. It reads servers declared with or without the `mcpServers` wrapper
+  (KI-17) and in `plugin.json`, inline, by file or in a list; a server file outside the plugin's
+  own folder stops the run. `--keep` adds no deny and removes none.
+
+### Added
+
+- **The standards in cloud sessions (step 4b).** A snippet for each cloud environment's Setup
+  script fetches `standards/core.md` and `standards/claude.md` from this public repository as
+  data and writes `~/.claude/CLAUDE.md`, marked with the commit it came from. It runs nothing it
+  downloads, refuses a standards file that is not a regular file, writes the result whole, and
+  runs in its own subshell so it can follow an existing setup script.
+
+### Removed
+
+- **Step 2b's default-OFF plugin list.** A plugin not used is simply not installed.
+
 ## [1.4.0] - 2026-11-26 — safe settings helpers
 
 ### Fixed
