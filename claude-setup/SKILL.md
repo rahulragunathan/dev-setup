@@ -150,9 +150,12 @@ have synced it yet) and any `warning:` line. The output names a folder by its li
 never by its path. **Never open the list** to say which folder a line means: the user can look it
 up, and its paths must stay out of the transcript.
 
-- **Exit 2 (`not set up: no list at …`) or the empty-list warning means no folder is blocked on
-  this machine.** Say so prominently here and again in step 6's report, with the list's path and
-  format. A missing list changes nothing, so deleting it by accident never unblocks a folder.
+- **Exit 2 (`not set up: no list at …`) means there is no list, so nothing changed.** Deny rules
+  from an earlier run stay in place, and whether they still cover the user's folders is not
+  known. Deleting the list by accident never unblocks a folder.
+- **The empty-list warning means no folder is blocked on this machine.**
+- Say which of the two it was, prominently, here and again in step 6's report, with the list's
+  path and format.
 - **Exit 1.** The message says which of these it is; all but the last change nothing:
   - `settings.json` is not valid JSON, has no usable `permissions.deny` list, or is not a regular
     file. Fix it without printing it, validate with the quiet check from step 2 (`json.load`, then

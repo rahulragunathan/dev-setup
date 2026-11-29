@@ -6,9 +6,14 @@ file carries enough detail to pick an item up without digging.
 Each entry has a stable ID — use it in branch names (`bugfix/ki-02-<slug>`) and in the
 CHANGELOG entry that closes it. How an entry enters and closes is in [ROADMAP.md](ROADMAP.md).
 
-`roadmap.py check` reads these levels, Severity and Likelihood below, in row order, from the
-template bundled with `project-docs`. In a project's own copy the two tables are for reading:
-editing them changes nothing.
+`roadmap.py check` reads these levels, Severity, Likelihood, Path and Area below, in row order,
+from the template bundled with `project-docs`. In a project's own copy the tables are for
+reading: editing them changes nothing. Severity and Likelihood are required, and ROADMAP mirrors
+them. Path and Area are optional for now; check validates them when present, and ROADMAP does not
+mirror them.
+
+**Steps To Reproduce** say how to make the defect happen, from a clean start. **Example
+Scenario** says why it matters, in the project's own terms.
 
 ## Severity
 
@@ -25,18 +30,44 @@ editing them changes nothing.
 
 | Level | Means |
 | ------- | ------- |
-| **Almost always** | Anyone following the documented workflow hits it. |
+| **Almost Always** | Anyone following the documented workflow hits it. |
 | **Likely** | Hit whenever a common condition holds — a second machine, an overlapping run, a particular option. |
 | **Rare** | Needs an unusual trigger, or only bites in combination with another failure. |
 
 **Judge the harm, not the code path.** A wrong value computed on every run is `Rare` when it only
 misleads after something else has already failed, and **a defect that is always present but
 harmful only in combination is `Rare`**. Conversely, if a documented step is what triggers it,
-that is `Almost always` for everyone who follows the step, however unusual it looks from outside.
+that is `Almost Always` for everyone who follows the step, however unusual it looks from outside.
 
-**Rate both, because one number cannot carry both.** `Rare · Critical` and `Almost always · Low`
+**Rate both, because one number cannot carry both.** `Rare · Critical` and `Almost Always · Low`
 are opposite kinds of work — the first is a landmine, the second is friction — and a single
 rating hides which you are looking at. Both still get fixed.
+
+## Path
+
+| Level | Means |
+| ------- | ------- |
+| **Happy Path** | The documented workflow, run normally, with ordinary inputs. |
+| **Unusual Input** | Odd but legal data: strange names, exotic formats, a rarely used option. |
+| **External Interference** | Another process or user writing the same files, a crash or kill mid-run, a hostile local writer, a filesystem quirk. |
+
+## Area
+
+| Level | Means |
+| ------- | ------- |
+| **Code** | The defect is in code that runs. |
+| **Docs** | The defect is in prose: a skill, a README, a comment. |
+| **Tests** | The defect is in a test or its fixture. |
+
+**Path is what kind of use reaches the defect; Area is what kind of file holds it.** A README step
+that breaks the workflow is `Docs` on the `Happy Path`.
+
+**A grouped entry** holds deferred findings that do not get an entry of their own (see
+`external-review`, "Filing deferred known issues") and that share one unit and one kind of
+defect. Its title names both (`Edge cases in install-link.sh`). It is rated by its most severe
+member, and its **Where** cites the unit. Each section lists the members, one bullet or step
+each, and each member keeps its own Source. When a member is fixed, remove it from the list;
+close the entry when none is left.
 
 ---
 
@@ -46,558 +77,362 @@ rating hides which you are looking at. Both still get fixed.
 
 **Severity:** High
 **Likelihood:** Almost Always
+**Path:** Happy Path
+**Area:** Code
 **Where:** [retire_local_plugins.py](../claude-setup/retire_local_plugins.py) — `def synced_manifests(config):`
 
-### What happens
+### What Happens
 
-`synced_manifests()` finds the account's copies by searching `plugins/synced/*/*/.claude-plugin/plugin.json`. The account sync keeps each older release on disk beside the new one (`dev-skills`, `dev-skills~g2`, `dev-skills~g3`), so after a plugin's second release the search finds several copies of one name, and step 4 refuses with "more than one copy of dev-skills is in the synced folder". `claude plugin list --json` already names the copy in use, in each synced plugin's `installPath`.
+`synced_manifests()` finds the account's copies by searching
+`plugins/synced/*/*/.claude-plugin/plugin.json`. The account sync keeps each older release on
+disk beside the new one (`dev-skills`, `dev-skills~g2`, `dev-skills~g3`), so after a plugin's
+second release the search finds several copies of one name, and step 4 refuses with "more than
+one copy of dev-skills is in the synced folder". `claude plugin list --json` already names the
+copy in use, in each synced plugin's `installPath`.
 
-### Steps to reproduce
+### Steps To Reproduce
 
-1. Add a plugin on the claude.ai account, then release it twice, so the synced folder holds `<name>`, `<name>~g2` and `<name>~g3`.
+1. Add a plugin on the claude.ai account, then release it twice, so the synced folder holds
+   `<name>`, `<name>~g2` and `<name>~g3`.
 2. Run `bash claude-setup/retire-local-plugins.sh --dry-run`.
 3. It refuses with "more than one copy of `<name>` is in the synced folder" and retires nothing.
 
-### Example scenario
+### Example Scenario
 
-On a fresh Mac, set up after dev-skills has had a few releases, step 4 never runs, so the old local `dev-skills` registration keeps shadowing the account copy.
+On a fresh Mac, set up after dev-skills has had a few releases, step 4 never runs, so the old
+local `dev-skills` registration keeps shadowing the account copy.
 
-### Notes for a fix
+### Notes For A Fix
 
-Read each required plugin's manifest from the `installPath` that `claude plugin list --json` reports for `<name>@synced`, as `deny_plugin_connectors.py` already does, and drop the folder search. Test first: a fake synced folder holding three generations, where the listed `installPath` names the newest.
+Read each required plugin's manifest from the `installPath` that `claude plugin list --json`
+reports for `<name>@synced`, as `deny_plugin_connectors.py` already does, and drop the folder
+search. Test first: a fake synced folder holding three generations, where the listed
+`installPath` names the newest. In the same pass, fix the retirement summary, which prints each
+command ending in a bare `--scope` (gemini-4-neon-high, neon-c1-15).
 
-**Source:** the user's `/claude-setup` run, 2026-11-29. **Path:** happy path.
+**Source:** the user's `/claude-setup` run, 2026-11-29. Neither reviewer found it in the review
+the same day.
 
 ---
 
-<a id="ki-07"></a>
+<a id="ki-26"></a>
 
-## KI-07 — a new target's staged copy can be read or replaced before it is published
+## KI-26 — Step 2b says to edit ~/.claude.json with jq, which prints or empties it
+
+**Severity:** High
+**Likelihood:** Likely
+**Path:** Happy Path
+**Area:** Code
+**Where:** [SKILL.md](../claude-setup/SKILL.md) — `so edit it **key-scoped** (`
+
+### What Happens
+
+Step 2b sets `"autoUpdates": true` in `~/.claude.json`, and says to do it "key-scoped (`jq` or
+`python3 -I` setting just that key)". That file holds account tokens and is on the do-not-read
+list. A bare `jq '.autoUpdates = true' ~/.claude.json` prints the whole file into the
+transcript, and the obvious way to save it, `jq … ~/.claude.json > ~/.claude.json`, empties
+the file before `jq` reads it. Every other settings edit in this skill goes through a helper
+that never prints the file.
+
+### Steps To Reproduce
+
+1. In a fixture `HOME`, write a `~/.claude.json` with a fake token and `"autoUpdates": false`.
+2. Follow step 2b with `jq`, as written.
+3. The fake token appears in the output; with the redirect, the file is left empty.
+
+### Example Scenario
+
+An agent running `/claude-setup` on a new Mac follows step 2b with `jq` and pastes the account's
+OAuth state into the session transcript.
+
+### Notes For A Fix
+
+Add `set-auto-updates.sh` with a Python module beside it, run with `python3 -I`, that sets the
+one key by an atomic replace and prints only `ok` or the reason it refused. Step 2b calls it.
+Test first: a fixture file with a fake token; the helper's output must not contain it, and
+every other key must survive.
+
+**Source:** gemini-4-neon-high (neon-c1-3) — repo review, roadmap reset 2026-11-29.
+
+---
+
+<a id="ki-27"></a>
+
+## KI-27 — install-standards.sh and install-link.sh can lose an atomic replace
 
 **Severity:** High
 **Likelihood:** Rare
-**Where:** [install-standards.sh](../install-standards.sh) — `os.O_CREAT | os.O_EXCL | os.O_WRONLY`
+**Path:** External Interference
+**Area:** Code
+**Where:** [install-standards.sh](../install-standards.sh) — `mv "$BACKUP_TMP" "$BACKUP" && mv "$TMP" "$TARGET"`
 
-### What happens
+### What Happens
 
-The staged copy of a new target is created beside it, at the mode the target will have, so in a
-shared folder another user can read it while it is written, or after a failed publish until
-cleanup runs. Where another user can replace entries in that folder, the staged name can stop
-naming the file the installer wrote, and `ln` then publishes their file as the standards. A
-missing folder is now created under the caller's umask, which can make it such a folder. The
-kernel applies the folder's default ACL to the copy and to a new folder, but no test checks
-either, since macOS has no POSIX default ACLs.
+A grouped entry: the two installers' replace steps.
 
-### Example scenario
+- `install-standards.sh` builds the new file in `$TMPDIR` and moves it onto the target. Across
+  filesystems `mv` copies rather than renames, so a crash mid-copy leaves a partial
+  `CLAUDE.md`. Source: gpt-6.2-sol:high (sol-12), gemini-4-neon-high (neon-c2-1). This was
+  KI-05.
+- A folder that appears mid-run, or a second writer between the final check and the move, can
+  be overwritten. Source: gpt-6.2-sol:high (sol-11, sol-14), gemini-4-neon-high (neon-c2-4).
+  This was KI-07.
+- `install-link.sh` has the same window between its checks and its moves, and no `--` before
+  its paths. Source: gemini-4-neon-high (neon-c2-9).
 
-A target in a group-writable folder on Linux: the half-written `CLAUDE.md.new.<hex>` is readable
-by the group for the moment the write takes.
+### Steps To Reproduce
 
-### Notes for a fix
+1. Set `TMPDIR` to a folder on another volume, such as a mounted disk image.
+2. Run `install-standards.sh` and stop it during the final `mv`.
+3. The target holds part of the new file.
 
-Stage in a private folder on the same file system that inherits the parent's default ACL, or
-publish only from a folder other users cannot write. Add Linux tests comparing the target's and a
-new folder's ACL and mode with ones created directly in the same parent.
+### Example Scenario
 
-**Source:** gpt-6.2-astra:high — dev-skills 2.2.0 phase review passes 5 and 6, 2026-11-23.
+Nobody here sets `TMPDIR` to another volume, so this needs a deliberate setup to hit.
+
+### Notes For A Fix
+
+Make the temporary file beside the target, so the final `mv` is a rename on one filesystem.
+
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.
 
 ---
 
-<a id="ki-05"></a>
+<a id="ki-28"></a>
 
-## KI-05 — install-standards.sh has edge cases at the target and in file modes
+## KI-28 — Edge cases in the settings helpers
 
 **Severity:** High
 **Likelihood:** Rare
-**Where:** [install-standards.sh](../install-standards.sh) — `ln "$STAGE" "$TARGET"`
-
-### What happens
-
-If a folder, or a link to one, appears at the target or the backup name, `ln` and `mv` place
-the file inside it instead of failing. A change to the target's permissions alone passes both
-byte comparisons, and the mode is read once, so a tightened mode can be loosened by the rename.
-
-### Example scenario
-
-A folder named `CLAUDE.md` appears in `~/.claude/` while the installer runs; the new file is
-placed inside it, and the real target is never written.
-
-### Notes for a fix
-
-Refuse a folder at either name, and copy and compare the mode at the last check. (Staging at the
-caller's umask and reading the mode with Python shipped in 1.2.0.)
-
-**Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23; rated High in dev-setup 1.3.0 review pass 2 (a loosened mode is published silently).
-
----
-
-<a id="ki-03"></a>
-
-## KI-03 — the private-folder helper still reports "no folders are blocked" when it cannot know
-
-**Severity:** Medium
-**Likelihood:** Likely
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `not set up: no list at`
-
-### What happens
-
-For a missing list, `blocked-folders.sh` exits before reading settings and says no folders
-are blocked, and step 2c repeats it, while step 6 now says earlier rules are kept; on a fresh
-machine there are none. For an empty list it says the same, though the user's own deny rules
-survive the reconcile.
-
-### Example scenario
-
-One setup run tells the user both "no folders are blocked" and "earlier rules are kept".
-
-### Notes for a fix
-
-Have the helper say which case it saw: no list and settings untouched; an empty list and its
-own rules removed. Report that wording in steps 2c and 6, and test the message, not its prefix. The 1.1.0
-CHANGELOG note says the missing-list report is fixed; only step 6 changed, so correct that
-note with the fix.
-
-**Source:** gpt-6.2-astra:high, gemini-4-argon-high (missing list), gpt-6.2-astra:high (empty list) — external review of dev-setup PR #5, pass 3, 2026-11-22.
-
----
-
-<a id="ki-16"></a>
-
-## KI-16 — a deny rule added by hand between runs makes the next run rewrite both files
-
-**Severity:** Medium
-**Likelihood:** Likely
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def reconcile(deny, managed_before, wanted):`
-
-### What happens
-
-`reconcile()` puts every managed rule after every rule of the user's. A rule the user appends after a run changes that order, so the next run sees a change, rewrites `settings.json` and the record, and moves the user's rule to the front, though no folder was added or removed.
-
-### Steps to reproduce
-
-1. In a fresh HOME, list one folder and put `{}` in `settings.json`; run `blocked-folders.sh`.
-2. Append `"Bash(dd:*)"` to `permissions.deny` by hand; note both files' inode numbers with `ls -i`.
-3. Run `blocked-folders.sh` again. It reports nothing added or removed, yet both inodes change and
-   `Bash(dd:*)` moves to the front. Expected: both files untouched.
-
-### Example scenario
-
-The user adds a deny rule of their own; every later `/claude-setup` run rewrites `settings.json`.
-
-### Notes for a fix
-
-Keep existing entries in place: remove obsolete managed rules and append missing ones only. Extend the no-op test with a hand-added rule between runs.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path.
-
----
-
-<a id="ki-24"></a>
-
-## KI-24 — some plugin-helper tests cannot see the failure they name
-
-**Severity:** Medium
-**Likelihood:** Likely
-**Where:** [deny-plugin-connectors.bats](../claude-setup/tests/deny-plugin-connectors.bats) — `the plugin list is the inventory`
-
-### What happens
-
-The non-synced plugin in the connector fixture has no folder or manifest, so dropping the `scope: synced` filter keeps the test green; root-level `plugin.json` is untested. The retire fake CLI accepts any arguments, the repository-mismatch test asserts only the word superpowers, and the failure test does not check that the run stopped after one call. The cloud test's `mktemp` shim ignores its arguments, so dropping `-d` stays green.
-
-### Steps to reproduce
-
-1. Remove `item.get("scope") == "synced"` from `inventory()`.
-2. Run `deny-plugin-connectors.bats`.
-3. All tests pass. One should fail.
-
-### Example scenario
-
-A regression in a filter or a stop rule ships with a green suite.
-
-### Notes for a fix
-
-Give the non-synced fixture a real folder with servers inside the synced root; add a root `plugin.json` case; make the fake CLI check flag shapes, the mismatch test check both repositories, and the failure test check one call; have the `mktemp` shim require `-d`.
-
-**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** happy path.
-
----
-
-<a id="ki-21"></a>
-
-## KI-21 — retire-local-plugins trusts its inputs in several edge cases
-
-**Severity:** Medium
-**Likelihood:** Rare
-**Where:** [retire_local_plugins.py](../claude-setup/retire_local_plugins.py) — `def check_account(plugins, manifests):`
-
-### What happens
-
-Several checks are looser than the plan they carry out. The superpowers repository check reads a local copy of any scope, while only user scope is uninstalled. The `@synced` presence check does not require `scope: synced`. The marketplace path is compared as a raw string, so a relative `CLAUDE_CONFIG_DIR` or a trailing slash skips the marketplace while the link still goes. A synced manifest reached through a symlink outside the synced folder is trusted. A local manifest that is valid JSON but not an object, or an `OSError` other than a missing binary (a `claude` that is not executable, an unlink that fails), ends in a traceback. The final `ok: retired` line prints a stray `--scope`.
-
-### Steps to reproduce
-
-1. In the test fixture, set `drawio@synced`'s scope to `user`.
-2. Run `retire-local-plugins.sh --dry-run`.
-3. It accepts drawio as an account plugin. It should refuse.
-
-### Example scenario
-
-A machine in an odd state is migrated on a check that did not really hold, or the run ends in a traceback.
-
-### Notes for a fix
-
-Filter `ids` and the local superpowers to the right scopes; normalise both paths before comparing; apply the synced-root containment `deny_plugin_connectors.py` uses; return a manifest only when it is a dict; catch `OSError` around every CLI call and the unlink; print a label per call rather than a slice.
-
-**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** unusual input.
-
----
-
-<a id="ki-22"></a>
-
-## KI-22 — one bad server entry in plugin.json hides the rest of the list
-
-**Severity:** Medium
-**Likelihood:** Rare
-**Where:** [deny_plugin_connectors.py](../claude-setup/deny_plugin_connectors.py) — `def servers_of(plugin, folder):`
-
-### What happens
-
-`servers_of()` catches errors around a whole `mcpServers` value, so in a list form the first missing or malformed entry skips every entry after it, and those servers stay undenied. A synced item whose `installPath` is a non-string truthy value also escapes `inventory()`'s checks and ends in a traceback.
-
-### Steps to reproduce
-
-1. Give a synced plugin `"mcpServers": ["./missing.json", {"srv": {"command": "x"}}]`.
-2. Run `deny-plugin-connectors.sh`.
-3. It warns and denies nothing for that plugin. It should warn about `./missing.json` and still deny `plugin:<plugin>:srv`.
-
-### Example scenario
-
-A plugin's connector keeps failing at every start because one sibling entry was broken.
-
-### Notes for a fix
-
-Catch per entry inside `declared()`, still letting `Refused` through; refuse a non-string `installPath` in `inventory()`.
-
-**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** unusual input.
-
----
-
-<a id="ki-23"></a>
-
-## KI-23 — the cloud snippet's staging file and file join have edge cases
-
-**Severity:** Medium
-**Likelihood:** Rare
-**Where:** [claude-setup/SKILL.md](../claude-setup/SKILL.md) — `# fence: cloud-standards`
-
-### What happens
-
-The snippet writes a fixed name, `~/.claude/.CLAUDE.md.new`: a symlink already there is followed, and two concurrent runs collide. It joins `core.md` and `claude.md` with no separator, so a `core.md` without a final newline glues the next heading onto its last line. A failing `git rev-parse` inside `printf`'s arguments does not stop the run, and writes an empty commit marker.
-
-### Steps to reproduce
-
-1. Create `~/.claude/.CLAUDE.md.new` as a symlink to another file.
-2. Run the snippet.
-3. The other file receives the standards, and `CLAUDE.md` becomes that symlink. It should write a fresh file.
-
-### Example scenario
-
-A setup script on a VM that already has an odd `~/.claude` writes the standards somewhere else.
-
-### Notes for a fix
-
-Create the staging file with `mktemp "$HOME/.claude/.CLAUDE.md.XXXXXX"` and register the trap before it; read the commit into a variable first; put a newline between the two files.
-
-**Source:** gemini-4-neon-high — plugins-from-account phase review pass 1, 2026-11-28. **Path:** external interference.
-
----
-
-<a id="ki-04"></a>
-
-## KI-04 — ROADMAP promises definitions and a queue it does not have
-
-**Severity:** Low
-**Likelihood:** Almost always
-**Where:** [ROADMAP.md](ROADMAP.md) — `Priority definitions and full detail`
-
-### What happens
-
-ROADMAP says priority and kind definitions are in ENHANCEMENTS and OPEN_QUESTIONS, which have
-none, and its Status describes a queue the index does not hold. It also has no pointer to the
-phase record that covers this repository's phases (kept in dev-skills).
-
-### Example scenario
-
-A reader follows "Priority definitions and full detail" and finds no definitions.
-
-### Notes for a fix
-
-Add the template's scale sections to the two files, a Status that matches the index, and a
-pointer to the phase record. This was ENH-13; a claim a reader can check and find false is a
-defect.
-
-**Source:** gpt-6.2-astra:high — external review of dev-setup PR #5, pass 3, 2026-11-22; reclassified after pass 5.
-
----
-
-<a id="ki-06"></a>
-
-## KI-06 — bootstrap calls any osv-scanner that fails its probe old
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [bootstrap.sh](../bootstrap.sh) — `osv-scanner is older than v2`
-
-### What happens
-
-A v2 scanner that cannot start, or whose help command fails for another reason, is reported as
-older than v2, and the upgrade it suggests does not help.
-
-### Example scenario
-
-A broken Homebrew bottle fails to load; setup says to upgrade, and the upgrade changes nothing.
-
-### Notes for a fix
-
-Report "older than v2" only when the version says so, and the failed probe otherwise.
-
-**Source:** gpt-6.2-astra:high, gemini-4-carbon-high — dev-skills 2.2.0 phase review pass 3, 2026-11-23.
-
----
-
-<a id="ki-12"></a>
-
-## KI-12 — the settings helpers trust every writer to the folders they use
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `blocked-folders.rules")`
-
-### What happens
-
-The helpers resolve paths by name each time they open a file. A process that can write to
-`~/.claude`, to the folder a linked `settings.json` points into, or to the synced plugin folders
-can swap a file or a link between two of those opens, so a check and the open that follows can
-see different files: the helper can then write to a different target and report success. A
-settings link pointed at another profile mid-run is the ordinary case of this. An editor that saves
-by unlinking and recreating `settings.json` can also land between `deny-plugin-connectors`' read
-and its `stat`, which ends the run with exit 1 instead of a retry.
-
-### Example scenario
-
-A process that can write to `plugins/synced` relinks a plugin folder between the containment
-check and the manifest's open, so a manifest from elsewhere names what gets denied.
-
-### Notes for a fix
-
-Open each folder once and work relative to its descriptor (`dir_fd`), refusing a folder others
-can write to, and resolve the settings link again just before the rename.
-
-**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 plan review and phase review passes 1 to 4, 2026-11-26.
-
----
-
-<a id="ki-13"></a>
-
-## KI-13 — the settings helpers drop a settings file's group, ACL and extended attributes
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def stage(path, data):`
-
-### What happens
-
-Both helpers write a new file and rename it over `settings.json`. They copy its permission bits,
-but not its group, an ACL or extended attributes, so a file the user restricted that way comes
-back governed by its mode bits and the folder's group, with no message. A mode change made while
-they run is also undone.
-
-### Example scenario
-
-The user restricts `settings.json` with an ACL; the next `/claude-setup` run replaces it with a
-file that has only the mode bits.
-
-### Notes for a fix
-
-Copy ACLs and extended attributes onto the staged file, and include the mode in the final
-compare.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
-
----
-
-<a id="ki-14"></a>
-
-## KI-14 — step 2's quiet check accepts NaN and can block on a FIFO
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [SKILL.md](../claude-setup/SKILL.md) — `Validate after writing`
-
-### What happens
-
-The quiet check parses `settings.json` with Python's default decoder, which accepts `NaN` and
-`Infinity`, so it prints `valid` for a file Claude Code rejects, and every setting in it is then
-disabled. It also opens the file without checking its type, so a FIFO there blocks it.
-
-### Example scenario
-
-A hand edit leaves `"x": NaN` in `settings.json`; the check says `valid` and the user moves on.
-
-### Notes for a fix
-
-Reject `NaN` and `Infinity` with `parse_constant`, and check the file is regular before opening
-it; past a couple of lines, that belongs in a module beside the helpers.
-
-**Source:** gpt-6.2-astra:high — dev-setup 1.4.0 phase review pass 3, 2026-11-26.
-
----
-
-<a id="ki-15"></a>
-
-## KI-15 — a stopped run, then a hand-written copy of an old rule, can lose that copy
-
-**Severity:** Low
-**Likelihood:** Rare
+**Path:** Unusual Input
+**Area:** Code
 **Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def publish(target, snapshot, data, state_path, record):`
 
-### What happens
+### What Happens
 
-`blocked-folders` writes the settings, then its record. If a run stops between the two, the record
-still names the rules the run had just removed. Should the user then write one of those rules back
-by hand, the next run that no longer lists its folder removes it as the script's own.
+A grouped entry: `blocked_folders.py` and `deny_plugin_connectors.py`, which edit
+`settings.json`.
 
-### Example scenario
+- A `settings.json` that parses but that Claude Code rejects, such as one with a duplicate key,
+  is validated and written back. Source: gpt-6.2-sol:high (sol-15). This was KI-12 to KI-14.
+- Alternate settings files share one ownership record, and a stale record can remove a rule
+  the user later wrote by hand. Source: gpt-6.2-sol:high (sol-16, sol-17). A run that stops
+  between its two writes, followed by a hand-written copy of an old rule, can lose that copy.
+  This was KI-15.
+- Some paths, such as a FIFO, can hang the readers, and a file that disappears mid-run aborts
+  rather than retries. Source: gpt-6.2-sol:high (sol-20), gemini-4-neon-high (neon-c1-11).
 
-A run that drops folder A is killed after its settings write; the user re-adds A's `Read` rule by
-hand; a later run removes it.
+### Steps To Reproduce
 
-### Notes for a fix
+1. In a fixture, give `settings.json` two `"permissions"` keys.
+2. Run `blocked-folders.sh`: it accepts the file and writes it back with one of them.
 
-Write a record entry's removal before the settings write, or warn when the record names rules the
-settings no longer hold. Four review passes on a fuller recovery protocol found it fragile, so
-weigh any fix against that.
+### Example Scenario
 
-**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review passes 1 to 3, 2026-11-26.
+A hand edit leaves a duplicate key; the helper silently keeps the last one, and the rules under
+the first are gone.
 
----
+### Notes For A Fix
 
-<a id="ki-18"></a>
+Refuse duplicate keys with `object_pairs_hook`, and open only regular files. The ownership
+design is a recorded decision in AGENTS.md; change it only with the user.
 
-## KI-18 — the exit-1 wording and the rerun advice overstate what happened
-
-**Severity:** Low
-**Likelihood:** Rare
-**Where:** [blocked-folders.sh](../claude-setup/blocked-folders.sh) — `# Exit 0 done;`
-
-### What happens
-
-The wrapper's header says exit 1 means nothing changed, but a record write that fails after the settings rename also exits 1, with the settings changed. The message for that case says to rerun, and step 2c says the same, though a rerun cannot record the rules just added: they stay unrecorded, so unlisting their folder later leaves them in place.
-
-### Steps to reproduce
-
-1. Run the suite's `a record write that fails after the settings landed says so` test: it exits 1
-   with the rule in `settings.json`.
-2. Compare with the header line `1 the settings file or the record is unusable (nothing changed)`.
-3. Clear the obstruction and rerun: the rerun warns that matching rules are treated as yours, and
-   the record stays empty for them.
-
-### Example scenario
-
-The record directory is briefly unwritable; the user is told to rerun and assumes all is settled.
-
-### Notes for a fix
-
-Word the header as step 2c does, and say in the message and step 2c that those rules stay unrecorded and must be removed by hand if their folder is unlisted.
-
-**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** happy path (the header); external interference (the rerun advice).
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.
 
 ---
 
-<a id="ki-19"></a>
+<a id="ki-29"></a>
 
-## KI-19 — a line-break character inside a list line splits it in two
+## KI-29 — The private-folder list can be split or misread
 
-**Severity:** Low
+**Severity:** High
 **Likelihood:** Rare
-**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `lines = f.read().splitlines()`
+**Path:** Unusual Input
+**Area:** Code
+**Where:** [blocked_folders.py](../claude-setup/blocked_folders.py) — `def read_folders(list_path):`
 
-### What happens
+### What Happens
 
-`read_folders()` splits the list with `splitlines()`, which also breaks at a bare `\r`, form feed, vertical tab and the Unicode line separators. A path holding one is split before the control-character check, so its first part is blocked and later line numbers shift.
+A grouped entry: reading `~/.config/dev-setup/blocked-folders`.
 
-### Steps to reproduce
+- `read_folders()` splits with `splitlines()`, which also breaks at `\x0b`, `\x0c`, `\x1c` to
+  `\x1e` and other separators, before it checks for control characters, so one line can become
+  two paths. Source: gpt-6.2-sol:high (sol-18), gemini-4-neon-high (neon-c1-7). This was KI-19.
+- A rejected line can drop the protection an earlier run gave its folder, and a non-regular file
+  at the list's path is misclassified. Source: gpt-6.2-sol:high (sol-18), gemini-4-neon-high
+  (neon-c1-4).
 
-1. Write one list line holding `<folder>`, then `\x0c`, then `x`, followed by a newline.
-2. Run `blocked-folders.sh`: `<folder>` is blocked and the line count is one too high. Expected: a
-   warning that list line 1 holds a control character.
+### Steps To Reproduce
 
-### Example scenario
+1. In a fixture, write a list line holding a form feed in the middle of a path.
+2. Run `blocked-folders.sh`: it writes rules for two paths, neither of them the folder meant.
 
-A list edited in a tool that leaves a form feed in a path blocks the wrong folder.
+### Example Scenario
 
-### Notes for a fix
+A path pasted from a document with a stray control character stops being blocked, and the
+output names a line rather than the folder, so it is easy to miss.
 
-Split on `\n` only and strip one trailing `\r`, then let the control-character check see the rest.
+### Notes For A Fix
 
-**Source:** gemini-4-neon-high — dev-setup 1.4.0 phase review pass 5, 2026-11-26. **Path:** unusual input.
+Split on `\n` only, and reject a line holding any other control character, as the script
+already does for the ones it checks.
+
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.
 
 ---
 
-<a id="ki-08"></a>
+<a id="ki-30"></a>
 
-## KI-08 — the Python isolation test misses the --adopt path
+## KI-30 — Edge cases in the plugin helpers and the cloud setup snippet
 
-**Severity:** Low
+**Severity:** High
 **Likelihood:** Rare
-**Where:** [install-standards.bats](../tests/install-standards.bats) — `the installer's Python never imports from the working directory`
+**Path:** Unusual Input
+**Area:** Code
+**Where:** [deny_plugin_connectors.py](../claude-setup/deny_plugin_connectors.py) — `def servers_of(plugin, folder):`
 
-### What happens
+### What Happens
 
-The test plants modules in the caller's folder and runs a new install and an update, but never
-`--adopt`, and the `stat` module it shadows is already loaded when Python starts. Removing `-I`
-from the adopt path, or from the update path alone, would leave it green.
+A grouped entry.
 
-### Example scenario
+- Connector discovery misses some valid declarations, such as server keys outside the wrapper
+  or a partial manifest list, and still reports success, so a connector stays allowed. Source:
+  gpt-6.2-sol:high (sol-22), gemini-4-neon-high (neon-c1-12). This was KI-21.
+- Drift in `claude plugin list --json` can skip a plugin silently or crash a helper with a
+  traceback. Source: gpt-6.2-sol:high (sol-23), gemini-4-neon-high (neon-c1-14). This was
+  KI-22.
+- Retirement can remove a user-installed plugin outside the migration set when names collide.
+  Source: gpt-6.2-sol:high (sol-25), gemini-4-neon-high (neon-c1-13).
+- The cloud snippet stages at a fixed `~/.claude/.CLAUDE.md.new`. Source: gpt-6.2-sol:high
+  (sol-29), gemini-4-neon-high (neon-c1-2). This was KI-23.
 
-A later edit drops `-I` from the heredoc call that reads the target; every test still passes.
+### Steps To Reproduce
 
-### Notes for a fix
+1. In a fixture, give a synced plugin a `.mcp.json` with a server outside `mcpServers` beside
+   a valid one.
+2. Run `deny-plugin-connectors.sh`: it denies one server and reports success.
 
-Exercise each of the three Python calls on its own, each with a planted module it really imports.
+### Example Scenario
 
-**Source:** gpt-6.2-astra:high, gemini-4-neon-high — dev-skills 2.2.0 phase review pass 6, 2026-11-23.
+A plugin update adds a second connector in a shape the helper does not read, and that connector
+loads on this Mac although every connector of that plugin was meant to be denied.
+
+### Notes For A Fix
+
+Fail loudly on a shape the helper does not recognise rather than skip it. Stage the snippet's
+output with `mktemp` in `~/.claude`.
+
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.
 
 ---
 
-<a id="ki-20"></a>
+<a id="ki-31"></a>
 
-## KI-20 — bootstrap leaves a dangling Codex link once drawio moves out of Skills
+## KI-31 — Edge cases in bootstrap.sh's environment
+
+**Severity:** Medium
+**Likelihood:** Rare
+**Path:** Unusual Input
+**Area:** Code
+**Where:** [bootstrap.sh](../bootstrap.sh) — `[ -e "$HOME/.markdownlint.jsonc" ] || cp`
+
+### What Happens
+
+A grouped entry.
+
+- An inherited `CDPATH` can send the relative `cd` calls in `bootstrap.sh` and `install-link.sh`
+  to the wrong folder. Source: gpt-6.2-sol:high (sol-6), gemini-4-neon-high (neon-c1-9,
+  neon-c2-7).
+- A dangling `~/.markdownlint.jsonc` symlink fails `[ -e ]`, so `cp` writes through it to
+  wherever it points. Source: gpt-6.2-sol:high (sol-8), gemini-4-neon-high (neon-c1-8).
+- A missing or pre-v2 `osv-scanner` is reported, but bootstrap still exits 0. Source:
+  gpt-6.2-sol:high (sol-2, sol-3), gemini-4-neon-high (neon-c1-10). This was KI-06.
+
+### Steps To Reproduce
+
+1. In a fixture `HOME`, make `~/.markdownlint.jsonc` a symlink to a path that does not exist.
+2. Run `bootstrap.sh`: the lint config is written at the link's target.
+
+### Example Scenario
+
+A link left from an older setup points into another folder, and bootstrap writes the lint config
+there.
+
+### Notes For A Fix
+
+`unset CDPATH` at the top of both scripts; test `[ -e ] || [ -L ]` before `cp`; exit non-zero
+when the scanner is unusable.
+
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.
+
+---
+
+<a id="ki-32"></a>
+
+## KI-32 — install-standards.sh keeps Python inside the shell script
 
 **Severity:** Low
-**Likelihood:** Rare
-**Where:** [bootstrap.sh](../bootstrap.sh) — `for d in "$SKILLS"/*/; do`
+**Likelihood:** Almost Always
+**Path:** Happy Path
+**Area:** Code
+**Where:** [install-standards.sh](../install-standards.sh) — `STAGE="$(python3 -I -c '`
 
-### What happens
+### What Happens
 
-drawio 2.0.0 moves the drawio folder from `Skills/` to `Plugins/`. bootstrap links each `Skills/`
-folder into `CODEX_SKILLS_DIR`, so a fresh run no longer gives Codex drawio, and a link an
-earlier run made now points at nothing.
+The standards say to keep logic longer than a couple of lines in a Python module beside the
+script. `install-standards.sh` runs a `python3 -I -c` block and a heredoc, so that code is out
+of reach of linters and unit tests. Source: gpt-6.2-sol:high (sol-38), gemini-4-neon-high
+(neon-c2-11).
 
-### Steps to reproduce
+### Steps To Reproduce
 
-1. Run `bootstrap.sh` with `CODEX_SKILLS_DIR` set while `Skills/drawio` exists.
-2. Move `Skills/drawio` to `Plugins/drawio` and run it again.
-3. `CODEX_SKILLS_DIR/drawio` dangles, and nothing reports it. Expected: Codex gets drawio from
-   its plugin, and the old link is removed.
+1. Read `install-standards.sh`: the `STAGE=` block and the `PYCODE` heredoc hold the Python.
 
-### Example scenario
+### Example Scenario
 
-No Mac sets `CODEX_SKILLS_DIR` today, so nothing dangles yet; Codex setup is where it would.
+A change to the merge logic can be tested only through the shell script.
 
-### Notes for a fix
+### Notes For A Fix
 
-Codex setup (programme step 7) installs drawio as a plugin through the ChatGPT app, as Claude
-gets it from the claude.ai account, and removes links in `CODEX_SKILLS_DIR` whose target is gone.
+Move both blocks to `install_standards.py`, run as `python3 -I`, as the claude-setup helpers do.
 
-**Source:** gpt-6.2-astra:high — plan review (C-08), plugins-from-account phase, 2026-11-28. **Path:** unusual input.
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.
+
+---
+
+<a id="ki-33"></a>
+
+## KI-33 — Gaps in the dev-setup test suites
+
+**Severity:** Low
+**Likelihood:** Likely
+**Path:** Happy Path
+**Area:** Tests
+**Where:** [install-standards.bats](../tests/install-standards.bats) — `unreadable adopted input refuses without appending standards`
+
+### What Happens
+
+A grouped entry: tests that pass with the behaviour they name removed, and gaps.
+
+- "unreadable adopted input refuses without appending standards" stays green with its check
+  deleted. Source: gemini-4-neon-high (neon-c2-2).
+- Two `install-link.bats` tests and two `blocked-folders.bats` tests do not fail when their
+  behaviour is reverted. Source: gemini-4-neon-high (neon-c2-8, neon-c1-19).
+- Fixtures can inherit state that defeats their isolation, the `-I` coverage misses some
+  Python, and the environment setup is duplicated across suites. Source: gpt-6.2-sol:high
+  (sol-40, sol-41), gemini-4-neon-high (neon-c2-12, neon-c2-14). This was KI-08 and KI-24.
+
+### Steps To Reproduce
+
+1. Delete the unreadable-input check from `install-standards.sh`.
+2. Run `bats tests/install-standards.bats`: the test named above still passes.
+
+### Example Scenario
+
+A regression in the adopt path ships with a green suite.
+
+### Notes For A Fix
+
+Assert on the state each test names, not on a proxy, and share one fixture helper.
+
+**Source:** gpt-6.2-sol:high, gemini-4-neon-high — repo review, roadmap reset 2026-11-29.

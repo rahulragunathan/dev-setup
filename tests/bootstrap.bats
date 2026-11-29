@@ -131,13 +131,14 @@ install gh" ]
   [ "$(cd "$CODE/Skills/claude-setup" && pwd -P)" = "$(cd "$CODE/dev-setup/claude-setup" && pwd -P)" ]
 }
 
-@test "refuses while Skills/claude-setup is a real folder, and names Skills/Archive" {
+@test "refuses while Skills/claude-setup is a real folder, and says to move it out" {
   # red if the old folder is moved to claude-setup.local.bak, which would load as a second skill
   mkdir "$CODE/Skills/claude-setup"
   echo "# old claude-setup" > "$CODE/Skills/claude-setup/SKILL.md"
   boot
   [ "$status" -ne 0 ]
-  [[ "$output" == *"Skills/Archive"* ]] || false
+  # Red if it still sends the retired repo to Skills/Archive, which no longer exists.
+  [[ "$output" == *"OUT OF Skills"* ]] || false
   [ "$(cat "$CODE/Skills/claude-setup/SKILL.md")" = "# old claude-setup" ]
   [ ! -e "$CODE/Skills/claude-setup.local.bak" ]
 }

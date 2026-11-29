@@ -12,7 +12,7 @@ Why each rule in `SKILL.md` exists, and how to debug "I allow-listed it but stil
    `Bash(cmd*)` matches longer command names too. The
    [permission reference](https://code.claude.com/docs/en/permissions) documents both forms.
 
-2. **Edits don't apply until a full restart.** Config is read at process start. The VS Code extension runs one long-lived `claude` process per chat tab, several launched with `--resume`. "Developer: Reload Window" *resumes* those same processes with stale in-memory config. Only **`Cmd+Q` + reopen** (or a brand-new session) re-reads the file. A "new chat" in the same window is often not enough. Check with `ps -ax | grep "[c]laude"`.
+2. **Treat every edit as needing a full restart.** Claude Code reloads some settings while it runs, but which ones varies by version, and a restart is the one step that always works. The VS Code extension runs one long-lived `claude` process per chat tab, several launched with `--resume`. "Developer: Reload Window" *resumes* those same processes with stale in-memory config. Only **`Cmd+Q` + reopen** (or a brand-new session) re-reads the file. A "new chat" in the same window is often not enough. Check with `ps -ax | grep "[c]laude"`.
 
 3. **Workspace-boundary gate.** An allow-listed command STILL prompts if it touches a path **outside** the trusted roots = the project cwd plus any `--add-dir` directories. Home dir, `/tmp`, a sibling repo are out of scope. Widen with `permissions.additionalDirectories` if genuinely needed.
 
@@ -20,7 +20,7 @@ Why each rule in `SKILL.md` exists, and how to debug "I allow-listed it but stil
 
 5. **`cd` in a compound command can trip a prompt** even with `Bash(cd:*)` allowed: after `cd "…"`, the relative paths that follow can't be statically verified as in-scope. Prefer absolute double-quoted paths and avoid long `cd && … && …` chains. Best of all, prefer the native **Grep / Glob / Read** tools — they never go through Bash permissions.
 
-6. **"Always allow" clicks are invisible and non-portable.** They persist in `~/.claude.json` (per-project `allowedTools`), NOT in `settings.json`. The durable, portable allowlist is `~/.claude/settings.json`.
+6. **"Always allow" clicks are per machine and per project.** They are saved in the project's `.claude/settings.local.json`, NOT in `~/.claude/settings.json`, and every repo's `.gitignore` lists `.claude/`, so they never sync or commit. The durable, portable allowlist is `~/.claude/settings.json`.
 
 ## Plugin & skills loading
 
@@ -36,7 +36,7 @@ Why each rule in `SKILL.md` exists, and how to debug "I allow-listed it but stil
 - **Allowed for routine exploration:** `cd ls find grep head tail cat diff echo ps wc sort uniq cut tr nl column jq` + the `Grep`/`Glob`/`Read` tools. This is a prompt-reduction list, not a security boundary. Test runners and formatters in the allowlist can execute code and write files.
 - **Allowed despite writing — the everyday dev loop.** `pytest`, `black`, `ruff` and `markdownlint-cli2` run project code or rewrite files, and are allow-listed anyway because they are invoked constantly and are project-scoped. `ruff check --fix` and `markdownlint-cli2 --fix` are covered by deliberately broad shared prefixes; that is accepted, not overlooked. The venv forms (`.venv/bin/python -m pytest`, `.venv/bin/ruff`, …) are listed separately because a bare `pytest` rule never matches them. `uv` is allowed for env creation, interpreter installation and inspection; it can download Python. `uv pip install` and the external environment scripts are not allow-listed. `npm test` and `npx vitest` are allowed; `npm run` and `npm install` are not.
 - **Denied (catastrophic):** root/home recursive force-deletes, `--no-preserve-root`, `mkfs`, `dd`, `shutdown`, `reboot`. Prefix matching is literal — `rm --recursive --force /` or flag reordering won't match, so the real protection is still the default prompt on everything non-allow-listed.
-- **Deliberately NOT allowed (so they still prompt):** `sed` (`-i` writes), `awk`, `tee`, `xargs` (`find | xargs rm` would bypass the "ask before file changes" intent), and any `> realfile` redirect. **`rm` is never allow-listed**; to delete use `rm -r` (no `-f`), `rmdir`, or Finder (`rm -rf` on home/abs paths is denied outright).
+- **Deliberately NOT allowed (so they still prompt):** `sed` (`-i` writes), `awk`, `tee`, `xargs` (`find | xargs rm` would bypass the "ask before file changes" intent), and any `> realfile` redirect. **`rm` is never allow-listed**, so every delete asks first; to delete use `rm -r` (no `-f`), `rmdir`, or Finder. The deny rules match only `rm -rf` (or `-fr`) on `/` or `~` itself and `--no-preserve-root`: `rm -rf /Users/x` or `rm -rf ~/x` is not denied, only prompted.
 
 ## Private folders
 

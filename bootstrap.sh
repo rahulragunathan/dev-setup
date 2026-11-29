@@ -10,7 +10,7 @@ SKILLS="$CODE_ROOT/Skills"
 # claude-setup lives here. A real folder in its place is the retired claude-setup repo:
 # install-link.sh would keep it as claude-setup.local.bak, whose SKILL.md loads as a second copy.
 if [ -d "$SKILLS/claude-setup" ] && [ ! -L "$SKILLS/claude-setup" ]; then
-  echo "MOVE Skills/claude-setup TO Skills/Archive FIRST: it is the retired repo; claude-setup now lives in dev-setup" >&2
+  echo "MOVE Skills/claude-setup OUT OF Skills FIRST: it is the retired repo; claude-setup now lives in dev-setup" >&2
   exit 1
 fi
 

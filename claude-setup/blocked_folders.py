@@ -182,7 +182,7 @@ def publish(target, snapshot, data, state_path, record):
 
     The settings go first, then the record. A run that stops between them leaves its new rules
     out of the record, so no later run removes them: that only over-blocks. The one case it can
-    get wrong needs that stop and then a hand-written copy of an old rule (KI-15).
+    get wrong needs that stop and then a hand-written copy of an old rule (KI-28).
     """
     tmp = stage(target, data)
     try:
@@ -228,7 +228,7 @@ def run(list_path, settings_path):
 
     # A missing list changes nothing, so deleting it by accident never quietly unblocks a folder.
     if not os.path.isfile(list_path):
-        raise Refused(2, f"not set up: no list at {list_path}; no folders are blocked")
+        raise Refused(2, f"not set up: no list at {list_path}; deny rules from an earlier run are kept")
     folders, warnings = read_folders(list_path)
     for line in warnings:
         print(line)
