@@ -9,6 +9,13 @@ repo.
 
 ## [Unreleased]
 
+## [1.5.5] - 2026-11-29
+
+### Added
+
+- **`ENH-19`** filed: state in the standards that a long shell block in a skill goes in a script
+  beside it, the counterpart of the rule for Python, to land with dev-skills `ENH-48`.
+
 ## [1.5.4] - 2026-11-29
 
 ### Fixed
