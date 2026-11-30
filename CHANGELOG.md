@@ -18,6 +18,10 @@ repo.
   flags, and no step relies on a variable an earlier call set. The cloud setup snippet stays
   inline, and the rule says why. It lands with dev-skills 2.6.0, which moved its long blocks
   into scripts. `tests/standards.bats` pins it.
+- **A built-in review returning does not end the turn.** The Claude Code section says
+  `/simplify`, `/code-review` and `/security-review` shape a pass's output, not when work stops:
+  the next step starts in the same turn. Three times in one phase, a turn ended after one of
+  them returned. `tests/standards.bats` pins it.
 
 ## [1.5.5] - 2026-11-29
 

@@ -135,6 +135,15 @@ rule() {
   [[ "$R" == *"cloud setup snippet"* ]] || false
 }
 
+@test "a built-in review returning does not end the turn" {
+  # Fails if the Claude Code section loses the rule that /simplify, /code-review and
+  # /security-review returning is not a stopping point, or the three reasons a turn may end.
+  R="$(rule 'A built-in review returning does not end the turn' "$CLAUDE")" || false
+  [[ "$R" == *'`/simplify`, `/code-review` and `/security-review`'* ]] || false
+  [[ "$R" == *"go straight to the next step"* ]] || false
+  [[ "$R" == *"the gate, a decision that is mine, or a blocker"* ]] || false
+}
+
 @test "the real sources install cleanly" {
   # Fails if the installer refuses the real files, writes an unbalanced block, installs
   # anything but core and the Claude file joined by one blank line, or is not idempotent on
