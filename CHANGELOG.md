@@ -27,6 +27,7 @@ repo.
   a script that commits on its own is not refused for the private email. A repository's own
   `user.email` still wins, and so does a remote elsewhere being the only one. It checks that the
   installed git applies the rule. `tests/bootstrap.bats` pins it.
+- **`KI-34`** filed: edge cases in bootstrap's noreply rule, from the review of it.
 
 ## [1.5.5] - 2026-11-29
 
