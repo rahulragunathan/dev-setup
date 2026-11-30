@@ -9,6 +9,20 @@ repo.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-30 — pre-setup
+
+### Added
+
+- **`ENH-19`: the standards keep long shell out of skills.** A shell block in a skill or doc
+  past about 15 lines, or with control flow, goes in a script beside the skill or doc, called
+  with flags, and no step relies on shell state an earlier call set. A snippet that runs before
+  its script can be reached, such as the cloud setup snippet, stays inline, and the rule says why. It lands with dev-skills 2.6.0, which moved its long blocks
+  into scripts. `tests/standards.bats` pins it.
+- **A built-in review returning does not end the turn.** The Claude Code section says that the
+  report `/simplify`, `/code-review` or `/security-review` ends with shapes the pass's output, not
+  when work stops: inside a larger task, the next step starts in the same turn. Three times in
+  one phase, a turn ended after one of them returned. `tests/standards.bats` pins it.
+
 ## [1.5.5] - 2026-11-29
 
 ### Added

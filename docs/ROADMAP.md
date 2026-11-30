@@ -23,7 +23,7 @@ prepared, or `[Unreleased]` where none is. An
 item dropped rather than built moves to "Decisions taken and not taken". IDs are never
 reused. Nothing here looks backward — completed phases are CHANGELOG releases.
 
-**Last Updated**: 2026-11-29 (roadmap reset after a fresh review)
+**Last Updated**: 2026-11-30 (pre-setup batch)
 
 ## Status
 
@@ -52,7 +52,6 @@ Highest priority first. Priority definitions and full detail in [ENHANCEMENTS.md
 | ID | Enhancement | Priority | Effort |
 | ---- | ------------- | ---------- | -------- |
 | [ENH-18](ENHANCEMENTS.md#enh-18) | Print the Communication section for the claude.ai Instructions box | Low | ~1 hour |
-| [ENH-19](ENHANCEMENTS.md#enh-19) | State in the standards that long shell in a skill goes in a script | Low | ~1 hour |
 
 ## Open Questions
 

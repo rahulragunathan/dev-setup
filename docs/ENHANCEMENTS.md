@@ -45,33 +45,3 @@ The part of ENH-15 that 1.5.0 did not do. Extract the section from `standards/co
 heading, so the text has one home. Kept in the 2026-11-29 roadmap reset at the user's request.
 
 **Source:** gpt-6.2-astra:high — plan review (C-19), plugins-from-account phase, 2026-11-28.
-
----
-
-<a id="enh-19"></a>
-
-## ENH-19 — State in the standards that long shell in a skill goes in a script
-
-**Priority:** Low · **Effort:** ~1 hour
-**Where:** [core.md](../standards/core.md) — `**Keep Python out of shell scripts.**`
-
-### What It Is
-
-Add the shell counterpart of the Python rule beside it: a fenced shell block in a skill or doc
-that runs past about 15 lines, or carries control flow, goes in a script beside it, and the doc
-calls the script. A block whose job is to leave variables in the agent's shell for a later step
-stays inline.
-
-### Why It Matters
-
-Without the rule, each new skill decides again, and long blocks keep landing in Markdown, where
-`shellcheck` cannot read them and the agent's shell may be bash or zsh. dev-skills ENH-48 moves
-the twelve existing ones; this keeps new ones from appearing.
-
-### Notes For The Work
-
-Land it with or after dev-skills ENH-48, so the rule and the skills agree when it ships. The
-cloud setup snippet in claude-setup step 4b stays inline: it is pasted into a cloud
-environment's setup box before any repository is there to hold a script.
-
-**Source:** the user, 2026-11-29, after the roadmap reset's fix PRs.

@@ -220,6 +220,8 @@ A grouped entry.
   Source: gpt-6.2-sol:high (sol-25), gemini-4-neon-high (neon-c1-13).
 - The cloud snippet stages at a fixed `~/.claude/.CLAUDE.md.new`. Source: gpt-6.2-sol:high
   (sol-29), gemini-4-neon-high (neon-c1-2). This was KI-23.
+- The shell rule's cloud example gives "before any repository is there" as the reason, where the
+  reason is that the dev-setup checkout is not there yet. Source: gpt-6.2-sol:high (pre-setup pass 3).
 
 ### Steps To Reproduce
 

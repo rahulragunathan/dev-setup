@@ -11,6 +11,7 @@
 ### Development process
 
 - **`/simplify` runs at the refactor step when the change added or reshaped code**, while green, on the change just made: in a one-off edit as much as inside a phase. Skip it for tests-only, docs-only and one-line changes. Re-run the tests and confirm green afterwards, since it edits the working tree. **Simpler, not shorter**: reject a rewrite that nests ternaries, trades readability for fewer lines, folds unrelated concerns together, or deletes an abstraction that was organising the code.
+- **A built-in review returning does not end the turn** when it runs as a step of a larger task. `/simplify`, `/code-review` and `/security-review` each end with a report, and `/security-review` says its final reply must be the report alone. That shapes the pass's output, not when work stops: record it as the step's artifact where the task keeps one, act on its findings, and go straight to the next step. In a phase, the next step is the one `dev-skills:phase-workflow` names, through the external review. Mid-task, a turn ends only at the gate, a decision that is mine, or a blocker.
 - **Present design and implementation plans in plan mode**, and ask for approval through its approve step, not as a chat message or a file link alone.
 
 ### Subagents
