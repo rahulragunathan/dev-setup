@@ -134,6 +134,7 @@ rule() {
   [[ "$R" == *"past about 15 lines, or with control flow, goes in a script beside the skill or doc that owns it, which the doc calls with flags"* ]] || false
   [[ "$R" == *"no step relies on a variable, a working folder or other shell state an earlier call set"* ]] || false
   [[ "$R" == *"finds its siblings from its own path"* ]] || false
+  [[ "$R" == *"an agent's shell calls may each start a new shell"* ]] || false
   [[ "$R" == *"A snippet that runs before its script can be reached stays inline, such as the cloud setup snippet"* ]] || false
   [[ "$R" == *"before any repository is there to hold a script"* ]] || false
 }
@@ -146,7 +147,9 @@ rule() {
   R="$(rule 'A built-in review returning does not end the turn' "$CLAUDE")" || false
   [[ "$R" == *'`/simplify`, `/code-review` and `/security-review`'* ]] || false
   [[ "$R" == *"when it runs as a step of a larger task"* ]] || false
+  [[ "$R" == *"says its final reply must be the report alone"* ]] || false
   [[ "$R" == *"That shapes the pass's output, not when work stops"* ]] || false
+  [[ "$R" == *"record it as the step's artifact where the task keeps one"* ]] || false
   [[ "$R" == *"act on its findings, and go straight to the next step"* ]] || false
   [[ "$R" == *"through the external review"* ]] || false
   [[ "$R" == *"the gate, a decision that is mine, or a blocker"* ]] || false
