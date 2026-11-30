@@ -125,6 +125,16 @@ rule() {
   [[ "$R" == *'`python3 -I`'* ]] || false
 }
 
+@test "long shell in a skill goes in a script" {
+  # Fails if core loses the rule that a skill's shell block past about 15 lines, or with control
+  # flow, goes in a script, that no step relies on a variable an earlier call set, or the reason
+  # the cloud setup snippet stays inline.
+  R="$(rule 'Keep long shell out of skills' "$CORE")" || false
+  [[ "$R" == *"past about 15 lines, or with control flow, goes in a script beside the skill"* ]] || false
+  [[ "$R" == *"no step relies on a variable an earlier call set"* ]] || false
+  [[ "$R" == *"cloud setup snippet"* ]] || false
+}
+
 @test "the real sources install cleanly" {
   # Fails if the installer refuses the real files, writes an unbalanced block, installs
   # anything but core and the Claude file joined by one blank line, or is not idempotent on
