@@ -41,7 +41,6 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | [KI-28](KNOWN_ISSUES.md#ki-28) | Edge cases in the settings helpers | Rare | High |
 | [KI-29](KNOWN_ISSUES.md#ki-29) | The private-folder list can be split or misread | Rare | High |
 | [KI-30](KNOWN_ISSUES.md#ki-30) | Edge cases in the plugin helpers and the cloud setup snippet | Rare | High |
-| [KI-34](KNOWN_ISSUES.md#ki-34) | Edge cases in bootstrap's noreply rule | Rare | High |
 | [KI-31](KNOWN_ISSUES.md#ki-31) | Edge cases in bootstrap.sh's environment | Rare | Medium |
 | [KI-32](KNOWN_ISSUES.md#ki-32) | install-standards.sh keeps Python inside the shell script | Almost Always | Low |
 | [KI-33](KNOWN_ISSUES.md#ki-33) | Gaps in the dev-setup test suites | Likely | Low |

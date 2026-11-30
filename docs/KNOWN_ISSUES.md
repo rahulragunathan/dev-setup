@@ -243,53 +243,6 @@ output with `mktemp` in `~/.claude`.
 
 ---
 
-<a id="ki-34"></a>
-
-## KI-34 — Edge cases in bootstrap's noreply rule
-
-**Severity:** High
-**Likelihood:** Rare
-**Path:** Unusual Input
-**Area:** Code
-**Where:** [bootstrap.sh](../bootstrap.sh) — `NOREPLY_FILE=`
-
-### What Happens
-
-A grouped entry for the noreply rule `bootstrap.sh` writes.
-
-- The managed file is checked for its content once, but not for who else can write to it, and a
-  malformed file can pass the check. Source: gpt-6.2-sol:high.
-- The probe passes when the global email is already the noreply address, even on a git too old
-  for `hasconfig`; it writes the config before checking git at all. Source: gpt-6.2-sol:high,
-  gemini-4-neon-high.
-- Each rerun leaves the removed entries' empty `[includeIf]` headers behind in `~/.gitconfig`;
-  keeping the user's own include for a pattern keeps that section above a later `[user]`; the
-  remove-and-add leaves a short window without the rule. Source: gpt-6.2-sol:high,
-  gemini-4-neon-high.
-- `https://*@github.com/…` can match a URL whose host is elsewhere; `ssh://` with a port and
-  SSH over port 443 are not matched; push URLs are not considered. Source: gpt-6.2-sol:high,
-  gemini-4-neon-high.
-
-### Steps To Reproduce
-
-1. Run `bootstrap.sh` twice in a fresh home.
-2. Count the `[includeIf "hasconfig:remote` headers in `~/.gitconfig`: eight, for four entries.
-
-### Example Scenario
-
-A Mac set up again over months gathers empty sections; a shared home lets another user add a
-hooksPath to the included file.
-
-### Notes For A Fix
-
-Write the managed file with mode 600 and refuse one with other writers; probe with a global
-email that is not the noreply address; rewrite the include section whole rather than unset and
-add.
-
-**Source:** gpt-6.2-sol:high, gemini-4-neon-high — post-gate review, pre-setup 2026-11-30.
-
----
-
 <a id="ki-31"></a>
 
 ## KI-31 — Edge cases in bootstrap.sh's environment
@@ -385,8 +338,6 @@ A grouped entry: tests that pass with the behaviour they name removed, and gaps.
 - Fixtures can inherit state that defeats their isolation, the `-I` coverage misses some
   Python, and the environment setup is duplicated across suites. Source: gpt-6.2-sol:high
   (sol-40, sol-41), gemini-4-neon-high (neon-c2-12, neon-c2-14). This was KI-08 and KI-24.
-- `tests/bootstrap.bats` does not unset `GIT_CONFIG`, does not check a hostile settings file on
-  a first run, and its `email_in` second-remote argument is unused. Source: gemini-4-neon-high.
 
 ### Steps To Reproduce
 

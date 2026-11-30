@@ -22,12 +22,6 @@ repo.
   report `/simplify`, `/code-review` or `/security-review` ends with shapes the pass's output, not
   when work stops: inside a larger task, the next step starts in the same turn. Three times in
   one phase, a turn ended after one of them returned. `tests/standards.bats` pins it.
-- **`bootstrap.sh` makes the GitHub account's noreply address the default email** of every
-  repository with a remote on the account (ssh, `ssh://` or https), through git `includeIf`, so
-  a script that commits on its own is not refused for the private email. A repository's own
-  `user.email` still wins, and so does a remote elsewhere being the only one. It checks that the
-  installed git applies the rule. `tests/bootstrap.bats` pins it.
-- **`KI-34`** filed: edge cases in bootstrap's noreply rule, from the review of it.
 
 ## [1.5.5] - 2026-11-29
 
