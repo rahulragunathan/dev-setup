@@ -20,7 +20,10 @@ repo.
   into scripts. `tests/standards.bats` pins it.
 - **A built-in review returning does not end the turn.** The Claude Code section says that the
   report `/simplify`, `/code-review` or `/security-review` ends with shapes the pass's output, not
-  when work stops: inside a larger task, the next step starts in the same turn. Three times in one phase, a turn ended after one of
+  when work stops: inside a larger task, the next step starts in the same turn.
+- **`bootstrap.sh` has every repository on the GitHub account commit with its noreply email**,
+  through a git `includeIf` on the remote, so a script that commits on its own cannot be refused
+  for the private email. Other repositories keep the global email. Three times in one phase, a turn ended after one of
   them returned. `tests/standards.bats` pins it.
 
 ## [1.5.5] - 2026-11-29

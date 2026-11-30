@@ -161,3 +161,20 @@ install gh" ]
     [ -z "$left" ]'
   [ "$status" -eq 0 ]
 }
+
+@test "commits in a repo on the GitHub account use its noreply email, and other repos keep theirs" {
+  # Fails if bootstrap leaves a repository whose origin is on the GitHub account committing with
+  # the global email, which GitHub's email privacy rejects on push, or routes another remote too.
+  boot
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  for remote in git@github.com:rahulragunathan/x.git https://github.com/rahulragunathan/x git@example.com:other/x.git; do
+    r="$T/repo-$RANDOM"; git init -q "$r"; git -C "$r" remote add origin "$remote"
+    got="$(HOME="$T/home" git -C "$r" config user.email || true)"
+    case "$remote" in
+      *github.com*rahulragunathan*) [ "$got" = 13843999+rahulragunathan@users.noreply.github.com ] || { echo "$remote: $got"; false; } ;;
+      *) [ "$got" != 13843999+rahulragunathan@users.noreply.github.com ] || { echo "$remote: $got"; false; } ;;
+    esac
+  done
+  boot   # a second run adds nothing
+  [ "$(HOME="$T/home" git config --global --get-all 'includeIf.hasconfig:remote.*.url:git@github.com:rahulragunathan/**.path' | wc -l | tr -d ' ')" = 1 ]
+}

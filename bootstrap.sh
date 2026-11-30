@@ -44,4 +44,13 @@ elif ! osv-scanner scan source --help >/dev/null 2>&1; then
 fi
 
 [ -e "$HOME/.markdownlint.jsonc" ] || cp "$HERE/markdownlint.jsonc" "$HOME/.markdownlint.jsonc" || exit 1
+
+# GitHub refuses a push whose commits carry the private email, so every repository whose origin
+# is on this account commits with its noreply address, whatever the global email is: scripts
+# that commit on their own, such as phase-workflow's record-reset.sh, included.
+NOREPLY_FILE="$HOME/.gitconfig-github-noreply"
+git config --file "$NOREPLY_FILE" user.email 13843999+rahulragunathan@users.noreply.github.com || exit 1
+for url in 'git@github.com:rahulragunathan/**' 'https://github.com/rahulragunathan/**'; do
+  git config --global "includeIf.hasconfig:remote.*.url:$url.path" "$NOREPLY_FILE" || exit 1
+done
 echo "bootstrap done — restart Claude Code and Codex, then run /claude-setup"

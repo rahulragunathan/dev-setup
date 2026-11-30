@@ -10,7 +10,7 @@ from it, but expect to change most of it.
 
 | Path | What it is |
 | --- | --- |
-| `bootstrap.sh` | Links the skills, `claude-setup` included, so Claude Code and Codex can load them, and installs the shared tools |
+| `bootstrap.sh` | Links the skills, `claude-setup` included, so Claude Code and Codex can load them, installs the shared tools, and has every repository on the GitHub account commit with its noreply email |
 | `install-link.sh` | Replaces a link or folder with a verified link, keeping a real folder at `<link>.local.bak` |
 | `standards/core.md` | The global standards every agent follows |
 | `standards/claude.md`, `codex.md`, `gemini.md` | The rules for one tool, joined after the core |
