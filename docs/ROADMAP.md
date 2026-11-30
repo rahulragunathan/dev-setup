@@ -23,7 +23,7 @@ prepared, or `[Unreleased]` where none is. An
 item dropped rather than built moves to "Decisions taken and not taken". IDs are never
 reused. Nothing here looks backward — completed phases are CHANGELOG releases.
 
-**Last Updated**: 2026-11-29 (roadmap reset after a fresh review)
+**Last Updated**: 2026-11-30 (pre-setup batch)
 
 ## Status
 

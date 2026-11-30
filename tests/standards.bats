@@ -127,11 +127,12 @@ rule() {
 
 @test "long shell in a skill goes in a script" {
   # Fails if core loses the rule that a skill's shell block past about 15 lines, or with control
-  # flow, goes in a script, that no step relies on a variable an earlier call set, or the reason
-  # the cloud setup snippet stays inline.
+  # flow, goes in a script, that the script finds its siblings from its own path, that no step
+  # relies on a variable an earlier call set, or the reason the cloud setup snippet stays inline.
   R="$(rule 'Keep long shell out of skills' "$CORE")" || false
   [[ "$R" == *"past about 15 lines, or with control flow, goes in a script beside the skill"* ]] || false
   [[ "$R" == *"no step relies on a variable an earlier call set"* ]] || false
+  [[ "$R" == *"finds its siblings from its own path"* ]] || false
   [[ "$R" == *"cloud setup snippet"* ]] || false
 }
 
