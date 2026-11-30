@@ -4,8 +4,11 @@
 
 setup() {
   # A real path from the caller's shell must never reach a fixture (KI-01).
-  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR
+  unset CODE_ROOT CODEX_SKILLS_DIR CLAUDE_CONFIG_DIR GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
+  # bootstrap writes global git config: keep it inside the fake home.
+  export XDG_CONFIG_HOME GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM=1
   T="$(mktemp -d)"
+  XDG_CONFIG_HOME="$T/home/.config" GIT_CONFIG_GLOBAL="$T/home/.gitconfig"
   CODE="$T/Code"
   mkdir -p "$CODE/dev-setup" "$CODE/Skills/alpha" "$CODE/Skills/beta" "$CODE/Skills/notes" "$T/home" "$T/bin"
   cp "$BATS_TEST_DIRNAME/../bootstrap.sh" "$BATS_TEST_DIRNAME/../install-link.sh" "$CODE/dev-setup/"
@@ -28,6 +31,8 @@ teardown() { rm -rf "$T"; }
 boot() {
   HOME="$T/home" PATH="$T/bin:/usr/bin:/bin" run /bin/bash "$CODE/dev-setup/bootstrap.sh"
 }
+# git as the fake home sees it: never the runner's global or system config.
+hgit() { HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" GIT_CONFIG_GLOBAL="$T/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 git "$@"; }
 
 @test "links ~/.claude/skills to the Skills folder beside the hub" {
   boot
@@ -162,19 +167,56 @@ install gh" ]
   [ "$status" -eq 0 ]
 }
 
-@test "commits in a repo on the GitHub account use its noreply email, and other repos keep theirs" {
-  # Fails if bootstrap leaves a repository whose origin is on the GitHub account committing with
-  # the global email, which GitHub's email privacy rejects on push, or routes another remote too.
+NOREPLY=13843999+rahulragunathan@users.noreply.github.com
+# email_in <origin> [second remote]: the email a fresh repository with those remotes commits with.
+email_in() {
+  local r; r="$(mktemp -d "$T/repo.XXXXXX")"; hgit init -q "$r"; hgit -C "$r" remote add origin "$1"
+  [ -z "${2:-}" ] || hgit -C "$r" remote add second "$2"
+  hgit -C "$r" config user.email || true
+}
+
+@test "a repository with a remote on the GitHub account commits with the noreply email, others keep the global one" {
+  # Fails if any remote form on the account (ssh, ssh://, https, https with a user) keeps the
+  # private global email, which GitHub's email privacy rejects on push, or if a remote elsewhere,
+  # or another owner on GitHub, is switched too.
+  hgit config --global user.email private@example.test
   boot
   [ "$status" -eq 0 ] || { echo "$output"; false; }
-  for remote in git@github.com:rahulragunathan/x.git https://github.com/rahulragunathan/x git@example.com:other/x.git; do
-    r="$T/repo-$RANDOM"; git init -q "$r"; git -C "$r" remote add origin "$remote"
-    got="$(HOME="$T/home" git -C "$r" config user.email || true)"
-    case "$remote" in
-      *github.com*rahulragunathan*) [ "$got" = 13843999+rahulragunathan@users.noreply.github.com ] || { echo "$remote: $got"; false; } ;;
-      *) [ "$got" != 13843999+rahulragunathan@users.noreply.github.com ] || { echo "$remote: $got"; false; } ;;
-    esac
+  for url in git@github.com:rahulragunathan/x.git ssh://git@github.com/rahulragunathan/x.git \
+             https://github.com/rahulragunathan/x https://rahulragunathan@github.com/rahulragunathan/x.git; do
+    [ "$(email_in "$url")" = "$NOREPLY" ] || { echo "$url: $(email_in "$url")"; false; }
   done
-  boot   # a second run adds nothing
-  [ "$(HOME="$T/home" git config --global --get-all 'includeIf.hasconfig:remote.*.url:git@github.com:rahulragunathan/**.path' | wc -l | tr -d ' ')" = 1 ]
+  for url in git@example.com:other/x.git git@github.com:someone-else/x.git; do
+    [ "$(email_in "$url")" = private@example.test ] || { echo "$url: $(email_in "$url")"; false; }
+  done
+}
+
+@test "the rule outlasts a global email set after bootstrap, and a rerun adds nothing" {
+  # Fails if a [user] section written below the include overrides it, or a rerun duplicates the
+  # include, fails, or leaves the include above that section.
+  boot
+  [ "$status" -eq 0 ] || false
+  hgit config --global user.email private@example.test
+  boot
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(email_in git@github.com:rahulragunathan/x.git)" = "$NOREPLY" ] || false
+  for url in 'git@github.com:rahulragunathan/**' 'ssh://git@github.com/rahulragunathan/**' \
+             'https://github.com/rahulragunathan/**' 'https://*@github.com/rahulragunathan/**'; do
+    [ "$(hgit config --global --get-all "includeIf.hasconfig:remote.*.url:$url.path" | wc -l | tr -d ' ')" = 1 ] || { echo "$url"; false; }
+  done
+}
+
+@test "bootstrap keeps another include for the same remotes, and refuses a settings file it did not write" {
+  # Fails if bootstrap replaces the user's own include for the account's remotes, or registers
+  # an existing ~/.gitconfig-github-noreply that holds more than the email (a hooksPath, say).
+  printf '[commit]\n\tgpgsign = true\n' > "$T/home/.mine.gitconfig"
+  hgit config --global 'includeIf.hasconfig:remote.*.url:git@github.com:rahulragunathan/**.path' "$T/home/.mine.gitconfig"
+  boot
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  r="$(mktemp -d "$T/repo.XXXXXX")"; hgit init -q "$r"; hgit -C "$r" remote add origin git@github.com:rahulragunathan/x.git
+  [ "$(hgit -C "$r" config commit.gpgsign)" = true ] || false
+  printf '[user]\n\temail = %s\n[core]\n\thooksPath = /tmp/evil\n' "$NOREPLY" > "$T/home/.gitconfig-github-noreply"
+  boot
+  [ "$status" -ne 0 ] || false
+  [[ "$output" == *"gitconfig-github-noreply"* ]] || false
 }

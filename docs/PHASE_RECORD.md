@@ -28,4 +28,7 @@ Companion repositories in this phase, each with its own record: `rahulragunathan
 What the phase did: ENH-19 closed with the standards rule "Keep long shell out of skills", and a
 second rule added on the user's request mid-phase, "A built-in review returning does not end the
 turn", in the Claude Code section. Both are pinned by `tests/standards.bats` and installed into
-`~/.claude/CLAUDE.md` on this machine.
+`~/.claude/CLAUDE.md` on this machine. After the first gate, at the user's request: two more
+standards tests, and `bootstrap.sh` makes the account's noreply address the default email of every
+repository with a remote on the account, since `record-reset.sh`'s commit with the private email was
+refused on push.

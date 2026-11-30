@@ -45,12 +45,32 @@ fi
 
 [ -e "$HOME/.markdownlint.jsonc" ] || cp "$HERE/markdownlint.jsonc" "$HOME/.markdownlint.jsonc" || exit 1
 
-# GitHub refuses a push whose commits carry the private email, so every repository whose origin
-# is on this account commits with its noreply address, whatever the global email is: scripts
-# that commit on their own, such as phase-workflow's record-reset.sh, included.
+# GitHub refuses a push whose commits carry the private email, so the account's noreply address
+# is the default email of every repository with a remote on the account (git matches any remote,
+# not only origin). A repository's own user.email still wins. bootstrap owns the included file
+# and refuses one that holds anything else.
+NOREPLY=13843999+rahulragunathan@users.noreply.github.com
 NOREPLY_FILE="$HOME/.gitconfig-github-noreply"
-git config --file "$NOREPLY_FILE" user.email 13843999+rahulragunathan@users.noreply.github.com || exit 1
-for url in 'git@github.com:rahulragunathan/**' 'https://github.com/rahulragunathan/**'; do
-  git config --global "includeIf.hasconfig:remote.*.url:$url.path" "$NOREPLY_FILE" || exit 1
+if [ -e "$NOREPLY_FILE" ] || [ -L "$NOREPLY_FILE" ]; then
+  { [ -f "$NOREPLY_FILE" ] && [ ! -L "$NOREPLY_FILE" ] \
+    && [ "$(git config --file "$NOREPLY_FILE" --list 2>/dev/null)" = "user.email=$NOREPLY" ]; } \
+    || { echo "REFUSED: $NOREPLY_FILE holds more than the noreply email; move it aside and rerun" >&2; exit 1; }
+else
+  git config --file "$NOREPLY_FILE" user.email "$NOREPLY" || exit 1
+fi
+for url in 'git@github.com:rahulragunathan/**' 'ssh://git@github.com/rahulragunathan/**' \
+           'https://github.com/rahulragunathan/**' 'https://*@github.com/rahulragunathan/**'; do
+  key="includeIf.hasconfig:remote.*.url:$url.path"
+  # Only this entry is removed, and added again at the end, so it sits below any [user] section
+  # written since and wins over it; the user's own includes for the same remotes stay.
+  git config --global --fixed-value --unset-all "$key" "$NOREPLY_FILE" 2>/dev/null
+  git config --global --add "$key" "$NOREPLY_FILE" || exit 1
 done
+# The hasconfig condition needs git 2.36; an older git accepts the setting and ignores it.
+probe="$(mktemp -d)" || exit 1
+git init -q "$probe" && git -C "$probe" remote add origin git@github.com:rahulragunathan/probe.git
+got="$(git -C "$probe" config user.email)"
+rm -rf -- "$probe"
+[ "$got" = "$NOREPLY" ] \
+  || { echo "git $(git --version | cut -d' ' -f3) does not apply the noreply rule: it needs git 2.36 or later" >&2; exit 1; }
 echo "bootstrap done — restart Claude Code and Codex, then run /claude-setup"
