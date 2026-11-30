@@ -127,13 +127,14 @@ rule() {
 
 @test "long shell in a skill goes in a script" {
   # Fails if core loses the rule that a skill's shell block past about 15 lines, or with control
-  # flow, goes in a script, that the script finds its siblings from its own path, that no step
-  # relies on a variable an earlier call set, or the reason the cloud setup snippet stays inline.
+  # flow, goes in a script beside the skill or doc that owns it, called with flags; that the
+  # script finds its siblings from its own path; that no step relies on shell state an earlier
+  # call set; or the inline exception, its cloud setup example and its reason.
   R="$(rule 'Keep long shell out of skills' "$CORE")" || false
   [[ "$R" == *"past about 15 lines, or with control flow, goes in a script beside the skill or doc that owns it, which the doc calls with flags"* ]] || false
   [[ "$R" == *"no step relies on a variable, a working folder or other shell state an earlier call set"* ]] || false
   [[ "$R" == *"finds its siblings from its own path"* ]] || false
-  [[ "$R" == *"A snippet pasted where no repository exists yet stays inline"* ]] || false
+  [[ "$R" == *"A snippet that runs before its script can be reached stays inline, such as the cloud setup snippet"* ]] || false
   [[ "$R" == *"before any repository is there to hold a script"* ]] || false
 }
 
