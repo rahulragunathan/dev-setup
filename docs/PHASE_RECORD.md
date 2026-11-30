@@ -20,7 +20,7 @@ appended. When no phase is in flight the body is the single line `No phase in fl
 | Started | 2026-11-29 |
 | Plan | `~/.claude/plans/2026-11-29-pre-setup-plan.md` |
 | `PR` | 15 |
-| Release | 1.6.0 |
+| Release | v1.6.0 |
 
 Companion repositories in this phase, each with its own record: `rahulragunathan/dev-skills` and
 `rahulragunathan/drawio`, both on `feature/pre-setup`. This one merges last, after dev-skills.
