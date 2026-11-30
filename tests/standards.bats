@@ -130,18 +130,24 @@ rule() {
   # flow, goes in a script, that the script finds its siblings from its own path, that no step
   # relies on a variable an earlier call set, or the reason the cloud setup snippet stays inline.
   R="$(rule 'Keep long shell out of skills' "$CORE")" || false
-  [[ "$R" == *"past about 15 lines, or with control flow, goes in a script beside the skill"* ]] || false
-  [[ "$R" == *"no step relies on a variable an earlier call set"* ]] || false
+  [[ "$R" == *"past about 15 lines, or with control flow, goes in a script beside the skill or doc that owns it, which the doc calls with flags"* ]] || false
+  [[ "$R" == *"no step relies on a variable, a working folder or other shell state an earlier call set"* ]] || false
   [[ "$R" == *"finds its siblings from its own path"* ]] || false
-  [[ "$R" == *"cloud setup snippet"* ]] || false
+  [[ "$R" == *"A snippet pasted where no repository exists yet stays inline"* ]] || false
+  [[ "$R" == *"before any repository is there to hold a script"* ]] || false
 }
 
 @test "a built-in review returning does not end the turn" {
   # Fails if the Claude Code section loses the rule that /simplify, /code-review and
-  # /security-review returning is not a stopping point, or the three reasons a turn may end.
+  # /security-review returning is not a stopping point inside a larger task, that the report
+  # shapes the output and not when work stops, that the next step follows through the external
+  # review, or the three reasons a turn may end.
   R="$(rule 'A built-in review returning does not end the turn' "$CLAUDE")" || false
   [[ "$R" == *'`/simplify`, `/code-review` and `/security-review`'* ]] || false
-  [[ "$R" == *"go straight to the next step"* ]] || false
+  [[ "$R" == *"when it runs as a step of a larger task"* ]] || false
+  [[ "$R" == *"That shapes the pass's output, not when work stops"* ]] || false
+  [[ "$R" == *"act on its findings, and go straight to the next step"* ]] || false
+  [[ "$R" == *"through the external review"* ]] || false
   [[ "$R" == *"the gate, a decision that is mine, or a blocker"* ]] || false
 }
 
