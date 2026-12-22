@@ -9,6 +9,16 @@ repo.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-22
+
+### Added
+
+- **Each release gets a page on GitHub**, made from its CHANGELOG section by the tagging workflow,
+  here and in every repo that calls it. Wrapped lines are joined, because a release page shows
+  each line break, and relative links point at the tagged files.
+- The standards say that GitHub tags and publishes releases, and that a repo with a CHANGELOG
+  carries the workflow.
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
