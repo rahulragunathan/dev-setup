@@ -55,3 +55,9 @@ single-user machine. Both reviewers raised it again in the 2026-11-29 review; ke
 **Cloud sessions take the standards from `main`'s tip.** The cloud snippet clones the default
 branch, not a pinned tag, so a merged change reaches the next cloud session with no release
 step. A merge is the user's sign-off, which is the gate that matters here.
+
+**GitHub tags the releases, not the session that merged (1.8.0).** Claude Code's cloud proxy
+refuses tag pushes, by git and through the API, so a release merged from a cloud session stayed
+untagged. `.github/workflows/tag-release.yml` tags `main` with the newest version in
+CHANGELOG.md. A `GH_TOKEN` in the cloud environment was rejected: anyone who uses the
+environment can read it, and the proxy's rule would still apply.
