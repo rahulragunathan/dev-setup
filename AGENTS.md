@@ -62,6 +62,10 @@ untagged. `.github/workflows/tag-release.yml` tags `main` with the newest versio
 CHANGELOG.md. A `GH_TOKEN` in the cloud environment was rejected: anyone who uses the
 environment can read it, and the proxy's rule would still apply.
 
+**Release pages come from the changelog (1.12.0).** GitHub can write notes from PR titles, but the
+CHANGELOG already says more, and a page made from it needs no second text to keep true. An
+existing page is never replaced, so an edit made on GitHub stays.
+
 **Other repos call these workflows at `@main` (1.11.0).** Eleven repos need the tagging script and
 eleven the gitleaks scan, and a copy in each would mean that many edits per change. Pinning a
 commit was rejected for the same reason. `main` takes changes only by PR, which is the gate.

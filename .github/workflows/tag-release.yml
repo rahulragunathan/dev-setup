@@ -24,5 +24,7 @@ jobs:
           path: .dev-setup
           persist-credentials: false
 
-      - name: Tag the newest release
+      - name: Tag the newest release and create its page
         run: bash .dev-setup/.github/tag-release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

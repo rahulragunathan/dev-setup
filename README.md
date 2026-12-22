@@ -61,13 +61,14 @@ Put `--check` before the repo name to list what differs and change nothing. It e
 repo follows the policies, 1 when something differs, and 2 when GitHub cannot be read or the repo
 is archived. On this user's Macs, a session hook runs the check when Claude Code opens a repo.
 
-**A repo with a CHANGELOG** gets its release tags from GitHub: when a PR that changes
-`CHANGELOG.md` merges, the newest version is tagged. Add `.github/workflows/tag-release.yml`:
+**A repo with a CHANGELOG** gets its releases from GitHub: when a PR that changes
+`CHANGELOG.md` merges, the newest version is tagged and gets a release page made from its section.
+Add `.github/workflows/tag-release.yml`:
 
 ```yaml
 name: tag release
 
-# Tags the newest CHANGELOG.md version when its PR merges. The work is in dev-setup's workflow.
+# Releases the newest CHANGELOG.md version when its PR merges. The work is in dev-setup's workflow.
 on:
   push:
     branches: [main]

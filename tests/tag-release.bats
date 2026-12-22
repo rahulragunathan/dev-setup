@@ -16,6 +16,10 @@ setup() {
   cd "$TEST_TMP/work"
   git remote add origin "$REMOTE"
   release 1.2.0 1.1.0
+  mkdir "$TEST_TMP/bin"
+  printf '#!/bin/sh\n[ "$2" = view ] && exit 1\necho "$3" >> "$TEST_TMP/pages"\n' > "$TEST_TMP/bin/gh"
+  chmod +x "$TEST_TMP/bin/gh"
+  export PATH="$TEST_TMP/bin:$PATH" GITHUB_REPOSITORY=me/r
 }
 
 teardown() { cd /; [ -n "${TEST_TMP:-}" ] && rm -rf "$TEST_TMP"; }
@@ -23,7 +27,7 @@ teardown() { cd /; [ -n "${TEST_TMP:-}" ] && rm -rf "$TEST_TMP"; }
 # release: commit a CHANGELOG whose sections are the given versions, newest first.
 release() {
   { printf '# Changelog\n\n## [Unreleased]\n'
-    printf '\n## [%s] - 2026-01-01\n' "$@"; } > CHANGELOG.md
+    printf '\n## [%s] - 2026-01-01\n\n- A change.\n' "$@"; } > CHANGELOG.md
   git add CHANGELOG.md && git commit -qm "release $1"
 }
 
@@ -61,4 +65,12 @@ tags() { git -C "$REMOTE" for-each-ref --format='%(refname:short) %(objectname)'
   run bash "$SCRIPT"
   [ "$status" -ne 0 ] || false
   [ -z "$(git tag)" ] || false
+}
+
+@test "a release gets its page, also when the tag was already there" {
+  # Fails if tagging skips the page, or a tag pushed from a Mac leaves the release without one.
+  bash "$SCRIPT"
+  [ "$(cat "$TEST_TMP/pages")" = v1.2.0 ] || false
+  bash "$SCRIPT"
+  [ "$(grep -c v1.2.0 "$TEST_TMP/pages")" -eq 2 ] || { cat "$TEST_TMP/pages"; false; }
 }
