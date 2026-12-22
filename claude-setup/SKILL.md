@@ -90,6 +90,18 @@ Rules that matter:
 - **Remote Control at startup.** Set the top-level key `"remoteControlAtStartup": true`, the
   user's standing preference, whether the key is missing or `false`, so Remote Control starts
   with each eligible session instead of by hand. A project's own settings can still turn it off.
+- **Check each repo's GitHub settings at session start.** Merge this entry into the file, keeping
+  every other hook. If a `SessionStart` hook already runs `repo-policy-hook.sh`, leave it as it is:
+
+  ```json
+  {"hooks": {"SessionStart": [{"matcher": "startup|resume", "hooks": [
+    {"type": "command", "async": true,
+     "command": "bash \"$HOME/.claude/skills/claude-setup/repo-policy-hook.sh\""}]}]}}
+  ```
+
+  It runs `dev-setup/repo-policies.sh --check` in the background on the user's own GitHub repos.
+  When something differs, Claude mentions it in its next response and offers the fix. A repo that
+  follows the policies is checked again after a week. Cloud sessions do not run it.
 - **Deny the claude.ai-synced plugins' unused connectors.** Account plugins such as `data`,
   `design`, `engineering`, `product-management` and `productivity` bring connectors to services
   this user does not sign in to, and each fails at every start. Keep the plugins' skills and deny

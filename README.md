@@ -16,7 +16,7 @@ from it, but expect to change most of it.
 | `standards/core.md` | The global standards every agent follows |
 | `standards/claude.md`, `codex.md`, `gemini.md` | The rules for one tool, joined after the core |
 | `install-standards.sh` | Joins the core with one tool file and installs them as a marked block |
-| `claude-setup/` | The `/claude-setup` skill: Claude Code's settings, plugins, private-folder rules and standards |
+| `claude-setup/` | The `/claude-setup` skill: Claude Code's settings, plugins, private-folder rules, standards and the session hook that checks a repo's policies |
 | `markdownlint.jsonc` | The lint config `bootstrap.sh` writes to `~/.markdownlint.jsonc` when none exists |
 | `.github/` | The workflow that tags each release when its PR merges, and the script it runs |
 | `AGENTS.md` | Notes for agents working here, and the decisions taken and not taken |
@@ -58,7 +58,8 @@ It is safe to rerun on a repo whose settings drifted, and it keeps the CI checks
 requires. It does not choose those checks or set up CodeQL, since both depend on the repo's code.
 
 Put `--check` before the repo name to list what differs and change nothing. It exits 0 when the
-repo follows the policies, 1 when something differs, and 2 when GitHub cannot be read.
+repo follows the policies, 1 when something differs, and 2 when GitHub cannot be read or the repo
+is archived. On this user's Macs, a session hook runs the check when Claude Code opens a repo.
 
 ## Markdown lint in VS Code
 
