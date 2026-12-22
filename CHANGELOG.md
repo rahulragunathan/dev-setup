@@ -9,6 +9,13 @@ repo.
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-22
+
+### Fixed
+
+- The session hook finds `repo-policies.sh` when it runs through the links in `~/.claude/skills`.
+  It looked beside the link instead of beside the real folder, so it never reported anything.
+
 ## [1.10.0] - 2026-12-22
 
 ### Added
