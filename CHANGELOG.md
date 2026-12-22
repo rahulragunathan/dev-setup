@@ -9,6 +9,16 @@ repo.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-22
+
+### Added
+
+- **Other repos can use the tagging and gitleaks workflows.** A repo adds a short file that calls
+  `tag-release.yml` or `gitleaks.yml` here, so a fix or a new gitleaks version is made once.
+  README, "New GitHub repo", has both files.
+- `.githooks/pre-commit`, the master copy of the hook that scans staged changes with gitleaks,
+  with its tests.
+
 ## [1.10.1] - 2026-12-22
 
 ### Fixed
