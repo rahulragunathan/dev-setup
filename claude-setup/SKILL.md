@@ -10,7 +10,7 @@ Bootstrap a machine's Claude Code config with the user's preferred conventions:
 - A **fewer-prompts allowlist** + **destructive-command denylist** in `~/.claude/settings.json`, plus deny rules for the private folders this machine lists (step 2c). **It is not a security boundary and must not be described as one:** `cat`/`echo` redirection writes, formatters have fix modes, and `pytest` executes arbitrary project code. It is a list of commands already judged safe, so they stop prompting. Adding argument-level criteria would re-attempt the impossible — a prefix rule cannot inspect arguments.
 - The user's **complete global standards** in `~/.claude/CLAUDE.md` (shell/path rules that stop spurious permission prompts on cloud-synced "My Drive" paths, git conventions, and the TDD + phase-workflow development process), carried in a **managed block** so a re-run reconciles a stale file up to the current standard.
 - **Plugins from the claude.ai account.** `dev-skills`, `drawio` and `superpowers` are added once on the account, which syncs them to every machine and cloud session and updates them after each release; step 4 retires the local installs earlier setups made.
-- **The standards in cloud sessions**, through a setup script for each cloud environment (step 4b).
+- **The standards and gitleaks in cloud sessions**, through a setup script for each cloud environment (step 4b).
 
 This skill lives in `dev-setup/claude-setup/`. `dev-setup/bootstrap.sh` runs first: it links `~/.claude/skills` to `Code/Skills`, links `Skills/claude-setup` to this folder, and installs markdownlint, `bats`, `gh` and `osv-scanner`. The transcript backup is `claude-backup`'s, and runs separately.
 
@@ -238,16 +238,32 @@ A machine without a claude.ai login (an API key setup) uses the command line ins
 plugin marketplace add rahulragunathan/<repo>` and `claude plugin install <name>@<name>`, and
 turns auto-update on for each marketplace in `/plugin`.
 
-### 4b. The standards in cloud sessions
+### 4b. The standards and gitleaks in cloud sessions
 
-A cloud environment has no `~/.claude/CLAUDE.md`. Give the user this snippet to paste into each
-cloud environment's **Setup script** field (claude.ai/code, or the Desktop app's environment
-selector under Cloud). It fetches the standards from the public dev-setup repository as data and
-runs nothing it downloads. It runs in its own subshell, so it can follow an existing setup
-script. It replaces `~/.claude/CLAUDE.md`, which a fresh cloud VM does not have, and needs
-github.com, which the default network level allows.
+A cloud environment has no `~/.claude/CLAUDE.md` and no gitleaks. Give the user this script to
+paste into each cloud environment's **Setup script** field (claude.ai/code, or the Desktop app's
+environment selector under Cloud). Each half runs in its own subshell, so it can follow an
+existing setup script. Both need github.com, which the default network level allows.
+
+- **gitleaks** is installed from a pinned release after its checksum matches. Git then takes
+  every repo's hooks from its `.githooks/` folder and ignores `.git/hooks`. The setting is global
+  because the script cannot count on the repo being cloned yet. If the install fails, the script
+  warns and leaves the hook off, since the hook blocks every commit without gitleaks.
+- **The standards** come from the public dev-setup repository as data, and nothing in it is run.
+  They replace `~/.claude/CLAUDE.md`, which a fresh cloud VM does not have. This half stays last:
+  the script's exit status is its last command's, so a failed fetch still shows.
 
 ```bash
+# fence: cloud-gitleaks
+# Chained with &&, because `set -e` has no effect in a subshell followed by ||.
+( V=8.30.1; D="$(mktemp -d)" && trap 'rm -rf "$D"' EXIT &&
+  curl -fsSL --retry 3 -o "$D/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$V/gitleaks_${V}_linux_x64.tar.gz" &&
+  echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $D/gitleaks.tgz" | sha256sum --check --quiet - &&
+  tar -xzf "$D/gitleaks.tgz" -C "$D" gitleaks &&
+  install -m 755 "$D/gitleaks" /usr/local/bin/gitleaks &&
+  git config --global core.hooksPath .githooks
+) || echo "gitleaks was not set up; commits here are not scanned until they are pushed" >&2
+
 # fence: cloud-standards
 ( set -eu; export GIT_TERMINAL_PROMPT=0; D="$(mktemp -d)"; N="$HOME/.claude/.CLAUDE.md.new"
   trap 'rm -rf "$D" "$N"' EXIT
@@ -263,9 +279,10 @@ github.com, which the default network level allows.
 ```
 
 - **Check** in a fresh cloud session: `/context` lists `/root/.claude/CLAUDE.md` under Memory
-  files, and its first line names the commit on dev-setup's `main`.
+  files, and its first line names the commit on dev-setup's `main`. `gitleaks version` prints
+  8.30.1, and `git config --global core.hooksPath` prints `.githooks`.
 - **Refresh:** the environment runs the script again when the script or its network settings
-  change, or when its cache expires after about seven days; a running or restored VM keeps the
+  change, or when its cache expires after about two days; a running or restored VM keeps the
   copy it has. Saving identical text is not a documented refresh.
 
 ### 5. Tell the user to fully restart
