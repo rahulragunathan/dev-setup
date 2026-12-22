@@ -9,6 +9,16 @@ repo.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-22
+
+### Added
+
+- **`repo-policies.sh` applies the GitHub policies to one repo.** A personal account has no
+  defaults for merge methods, branch deletion or branch protection, so each new repo had to be
+  set by hand. It is safe to rerun and keeps the checks a repo requires. `--check` lists what
+  differs and changes nothing.
+  `tests/repo-policies.bats` covers it.
+
 ## [1.8.0] - 2026-12-22
 
 ### Added
