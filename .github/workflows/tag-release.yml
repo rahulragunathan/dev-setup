@@ -1,0 +1,19 @@
+name: tag release
+
+# A cloud session cannot push a tag, so GitHub tags each release when its PR merges.
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tag the newest release
+        run: bash .github/tag-release.sh
