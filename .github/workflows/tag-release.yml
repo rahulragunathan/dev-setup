@@ -1,7 +1,9 @@
 name: tag release
 
 # A cloud session cannot push a tag, so GitHub tags each release when its PR merges.
+# Other repos call this workflow; see "New GitHub repo" in README.md.
 on:
+  workflow_call:
   push:
     branches: [main]
     paths: [CHANGELOG.md]
@@ -15,5 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # A calling repo does not have the script, so it always comes from here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rahulragunathan/dev-setup
+          path: .dev-setup
+          persist-credentials: false
+
       - name: Tag the newest release
-        run: bash .github/tag-release.sh
+        run: bash .dev-setup/.github/tag-release.sh
