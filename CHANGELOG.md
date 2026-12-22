@@ -9,6 +9,15 @@ repo.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
+### Added
+
+- **GitHub tags each release when its PR merges.** A cloud session cannot push a tag, so
+  `.github/workflows/tag-release.yml` runs `.github/tag-release.sh` when `CHANGELOG.md` changes
+  on `main`. It tags the commit with the newest version and leaves an existing tag alone.
+  `tests/tag-release.bats` covers it.
+
 ## [1.7.0] - 2026-12-22
 
 ### Added

@@ -17,6 +17,7 @@ from it, but expect to change most of it.
 | `install-standards.sh` | Joins the core with one tool file and installs them as a marked block |
 | `claude-setup/` | The `/claude-setup` skill: Claude Code's settings, plugins, private-folder rules and standards |
 | `markdownlint.jsonc` | The lint config `bootstrap.sh` writes to `~/.markdownlint.jsonc` when none exists |
+| `.github/` | The workflow that tags each release when its PR merges, and the script it runs |
 | `AGENTS.md` | Notes for agents working here, and the decisions taken and not taken |
 
 ## New machine
