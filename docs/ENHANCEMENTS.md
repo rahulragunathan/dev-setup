@@ -27,7 +27,7 @@ Priority is about value, not urgency. Effort is a rough estimate — a session, 
 ## ENH-18 — Print the Communication section for the claude.ai Instructions box
 
 **Priority:** Low · **Effort:** ~1 hour
-**Where:** [SKILL.md](../claude-setup/SKILL.md) — `### 4b. The standards in cloud sessions`
+**Where:** [SKILL.md](../claude-setup/SKILL.md) — `### 4b. The standards and gitleaks in cloud sessions`
 
 ### What It Is
 
