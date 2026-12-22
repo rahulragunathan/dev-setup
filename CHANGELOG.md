@@ -18,6 +18,20 @@ repo.
   on `main`. It tags the commit with the newest version and leaves an existing tag alone.
   `tests/tag-release.bats` covers it.
 
+## [1.7.0] - 2026-12-22
+
+### Added
+
+- **The cloud setup script installs gitleaks and turns on each repo's `.githooks/`.** Git does
+  not copy a hook setting into a fresh clone, so a cloud session committed unscanned, and a
+  secret was caught only after the push. If the install fails, the script warns and leaves the
+  hook off, so it never blocks a session or its commits. `tests/cloud-gitleaks.bats` covers it.
+  Paste the new script from step 4b into each cloud environment to pick it up.
+
+### Fixed
+
+- Step 4b said a cloud environment's cache lasts about seven days. It is about two.
+
 ## [1.6.0] - 2026-11-30 — pre-setup
 
 ### Added
