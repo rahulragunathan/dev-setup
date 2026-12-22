@@ -1,0 +1,12 @@
+#!/bin/bash
+# Blocks a commit whose staged changes hold a secret. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+set -euo pipefail
+
+# Fail closed: without this, a machine that lacks gitleaks would commit unscanned.
+if ! command -v gitleaks >/dev/null; then
+  echo "pre-commit: gitleaks is not installed. Run: brew install gitleaks" >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact --no-banner

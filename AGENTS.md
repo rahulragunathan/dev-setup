@@ -61,3 +61,7 @@ refuses tag pushes, by git and through the API, so a release merged from a cloud
 untagged. `.github/workflows/tag-release.yml` tags `main` with the newest version in
 CHANGELOG.md. A `GH_TOKEN` in the cloud environment was rejected: anyone who uses the
 environment can read it, and the proxy's rule would still apply.
+
+**Other repos call these workflows at `@main` (1.11.0).** Eleven repos need the tagging script and
+eleven the gitleaks scan, and a copy in each would mean that many edits per change. Pinning a
+commit was rejected for the same reason. `main` takes changes only by PR, which is the gate.
