@@ -9,6 +9,21 @@ repo.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-22
+
+### Added
+
+- **A session hook checks the current repo against the GitHub policies.** `repo-policy-hook.sh`
+  runs `repo-policies.sh --check` in the background when a session opens in one of the user's own
+  repos. Claude mentions a difference in its next response and offers the fix. A repo that
+  matches is checked again after a week. `/claude-setup` step 2 installs it, and
+  `claude-setup/tests/repo-policy-hook.bats` covers it.
+
+### Changed
+
+- `repo-policies.sh --check` reads GitHub's answers together instead of one at a time.
+- `repo-policies.sh` refuses an archived repo, whose settings cannot change.
+
 ## [1.9.0] - 2026-12-22
 
 ### Added

@@ -18,10 +18,19 @@ SECRETS='{"secret_scanning": {"status": "enabled"}, "secret_scanning_push_protec
 BRANCH_RULES='{"enforce_admins": true, "required_linear_history": true,
   "required_conversation_resolution": true, "allow_force_pushes": false, "allow_deletions": false}'
 
-read -r VISIBILITY BRANCH < <(gh api "$REPO" --jq '"\(.visibility) \(.default_branch)"') ||
+# One read answers for the repo itself: a line of facts, then a line for each setting that differs.
+INFO="$(gh api "$REPO" --jq ". as \$got | \"\(.visibility) \(.default_branch) \(.archived)\",
+  ($MERGE | to_entries[] | select(\$got[.key] != .value) | \"- \(.key) should be \(.value)\"),
+  (select(.visibility == \"public\") | .security_and_analysis as \$on | $SECRETS | to_entries[]
+    | select(\$on[.key].status != .value.status) | \"- \(.key) should be on\")")" ||
   unreadable "CANNOT READ $NAME"
-gh api "$REPO/branches/$BRANCH" --silent ||
-  unreadable "NO $BRANCH BRANCH IN $NAME: push a first commit, then rerun"
+read -r VISIBILITY BRANCH ARCHIVED <<< "$INFO"
+[ "$ARCHIVED" != true ] || unreadable "$NAME IS ARCHIVED, so its settings cannot change"
+
+has_branch() {
+  gh api "$REPO/branches/$BRANCH" --silent ||
+    unreadable "NO $BRANCH BRANCH IN $NAME: push a first commit, then rerun"
+}
 
 # protection: print what a jq filter makes of the branch protection, or nothing when there is none.
 protection() {
@@ -44,8 +53,8 @@ feature() {
   fi
 }
 
-differences() {
-  local rules f
+protection_differences() {
+  local rules
   # `|| exit`, because set -e does not reach a nested $(…) in macOS's bash 3.2.
   rules="$(protection "$BRANCH_RULES as \$want | . as \$got
     | (\$want | to_entries[] | select(\$got[.key].enabled != .value) | \"- \(.key) should be \(.value)\"),
@@ -54,17 +63,22 @@ differences() {
       \"read\"")" || exit
   # The trailing "read" tells a protection that matches from a branch that has none.
   if [ -z "$rules" ]; then echo "- $BRANCH is not protected"; else grep -v '^read$' <<< "$rules" || true; fi
+}
 
-  gh api "$REPO" --jq ". as \$got | $MERGE | to_entries[] | select(\$got[.key] != .value)
-    | \"- \(.key) should be \(.value)\"" || unreadable "CANNOT READ $NAME"
-
-  for f in vulnerability-alerts automated-security-fixes; do
-    feature "$f" || echo "- $f should be on"
+# The reads run together: one at a time, they take most of three seconds.
+differences() {
+  local f pid pids="" features="vulnerability-alerts automated-security-fixes"
+  [ "$VISIBILITY" != public ] || features="$features private-vulnerability-reporting"
+  dir="$(mktemp -d)" || exit   # not local: the trap runs after this function has returned
+  trap 'rm -rf "$dir"' EXIT
+  has_branch & pids="$!"
+  protection_differences > "$dir/protection" & pids="$pids $!"
+  for f in $features; do
+    { feature "$f" || echo "- $f should be on"; } > "$dir/$f" & pids="$pids $!"
   done
-  [ "$VISIBILITY" = public ] || return 0
-  feature private-vulnerability-reporting || echo "- private-vulnerability-reporting should be on"
-  gh api "$REPO" --jq ".security_and_analysis as \$got | $SECRETS | to_entries[]
-    | select(\$got[.key].status != .value.status) | \"- \(.key) should be on\"" || unreadable "CANNOT READ $NAME"
+  for pid in $pids; do wait "$pid" || exit 2; done
+  tail -n +2 <<< "$INFO"
+  cat "$dir"/*
 }
 
 if [ "$CHECK" = 1 ]; then
@@ -73,6 +87,8 @@ if [ "$CHECK" = 1 ]; then
   printf '%s differs from the policies:\n%s\n' "$NAME" "$FOUND"
   exit 1
 fi
+
+has_branch
 
 # The write below replaces the whole protection, so the checks a repo requires are carried over.
 CHECKS="$(protection '.required_status_checks | if . then

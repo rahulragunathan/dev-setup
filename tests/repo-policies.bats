@@ -10,7 +10,7 @@ setup() {
   mkdir -p "$TEST_TMP/bin"
   export WRITES="$TEST_TMP/writes" FAKE_VISIBILITY=public FAKE_BRANCH=yes
   export FAKE_PROTECTION='{"message":"Branch not protected","status":"404"}' FAKE_PROTECTION_EXIT=1
-  export FAKE_ALERTS=on FAKE_SETTINGS='{}'
+  export FAKE_ALERTS=on FAKE_SETTINGS='{"archived":false}'
   : > "$WRITES"
   # Reads apply --jq with the real jq, as gh does on success; an error prints the raw body.
   cat > "$TEST_TMP/bin/gh" <<'S'
@@ -113,12 +113,18 @@ protected() {
 }
 
 @test "--check passes a repo that follows the policy, public or private" {
-  # Fails if a compliant repo is reported, which would prompt in every session.
+  # Fails if a compliant repo is reported, which would prompt in every session, or if a run
+  # leaves its temporary folder behind.
   protected
+  # macOS mktemp ignores TMPDIR without a template, so a stand-in makes the folder visible here.
+  mkdir "$TEST_TMP/tmp"
+  printf '#!/bin/sh\nexec /usr/bin/mktemp -d "$TEST_TMP/tmp/XXXXXX"\n' > "$TEST_TMP/bin/mktemp"
+  chmod +x "$TEST_TMP/bin/mktemp"
   for v in public private; do
     FAKE_VISIBILITY=$v run bash "$SCRIPT" --check me/r
-    [ "$status" -eq 0 ] || { echo "$v: $output"; false; }
+    [ "$status" -eq 0 ] && [ "$output" = "me/r follows the policies" ] || { echo "$v: $output"; false; }
   done
+  [ -z "$(ls -A "$TEST_TMP/tmp")" ] || { echo "temporary folder left behind"; false; }
   [ ! -s "$WRITES" ] || false
 }
 
@@ -161,4 +167,14 @@ protected() {
   [ "$status" -eq 2 ] || { echo "branch: $status"; false; }
   run bash "$SCRIPT" --check
   [ "$status" -eq 64 ] || { echo "usage: $status"; false; }
+}
+
+@test "an archived repo is refused, since nothing in it can be changed" {
+  # Fails if the check reports differences no one can fix, or the apply tries to write.
+  export FAKE_SETTINGS='{"archived":true,"allow_squash_merge":false}'
+  for mode in --check ""; do
+    run bash "$SCRIPT" $mode me/r
+    [ "$status" -eq 2 ] && [[ "$output" == *"ARCHIVED"* ]] || { echo "$mode $status: $output"; false; }
+  done
+  [ ! -s "$WRITES" ] || false
 }
