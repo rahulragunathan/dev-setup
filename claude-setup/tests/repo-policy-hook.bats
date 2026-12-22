@@ -11,7 +11,11 @@ setup() {
   SKILL_DIR="$(dirname "$here")"
   mkdir -p "$HOME" "$TEST_TMP/dev-setup/claude-setup" "$TEST_TMP/bin" "$TEST_TMP/repo"
   cp "$SKILL_DIR/repo-policy-hook.sh" "$TEST_TMP/dev-setup/claude-setup/"
-  HOOK="$TEST_TMP/dev-setup/claude-setup/repo-policy-hook.sh"
+  # Reached as on a real Mac: ~/.claude/skills and the skill inside it are both links.
+  mkdir -p "$HOME/.claude" "$TEST_TMP/Skills"
+  ln -s "$TEST_TMP/Skills" "$HOME/.claude/skills"
+  ln -s "$TEST_TMP/dev-setup/claude-setup" "$TEST_TMP/Skills/claude-setup"
+  HOOK="$HOME/.claude/skills/claude-setup/repo-policy-hook.sh"
   export CALLS="$TEST_TMP/calls" RESULT=0
   : > "$CALLS"
   cat > "$TEST_TMP/dev-setup/repo-policies.sh" <<'S'
@@ -32,7 +36,7 @@ teardown() { cd /; [ -n "${TEST_TMP:-}" ] && rm -rf "$TEST_TMP"; }
 
 @test "a difference reaches Claude, with the command that fixes it" {
   # Fails if the output is not the JSON Claude Code reads, or leaves out the repo, the difference,
-  # the command, or the instruction to ask first.
+  # the command, or the instruction to ask first, or if the links hide repo-policies.sh.
   RESULT=1 run bash "$HOOK"
   [ "$status" -eq 0 ] || { echo "$output"; false; }
   text="$(jq -er 'select(.hookSpecificOutput.hookEventName == "SessionStart") | .hookSpecificOutput.additionalContext' <<< "$output")"

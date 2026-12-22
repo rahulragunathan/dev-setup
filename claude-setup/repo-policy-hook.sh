@@ -15,8 +15,8 @@ owner="${BASH_REMATCH[2]}" name="${BASH_REMATCH[3]%.git}"
 stamp="$HOME/.cache/dev-setup/repo-policies/$owner/$name"
 [ -z "$(find "$stamp" -mtime -7 2>/dev/null)" ] || exit 0
 
-# The script's own folder, through the links bootstrap makes, so repo-policies.sh is found.
-root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+# -P, because the skill is reached through a link: a plain `..` is the folder that holds the link.
+root="$(CDPATH='' cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 found="$(bash "$root/repo-policies.sh" --check "$owner/$name" 2>/dev/null)"
 case $? in
   0) mkdir -p "$(dirname -- "$stamp")" && touch "$stamp" ;;
