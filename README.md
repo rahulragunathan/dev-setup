@@ -12,7 +12,7 @@ from it, but expect to change most of it.
 | --- | --- |
 | `bootstrap.sh` | Links the skills, `claude-setup` included, so Claude Code and Codex can load them, and installs the shared tools |
 | `install-link.sh` | Replaces a link or folder with a verified link, keeping a real folder at `<link>.local.bak` |
-| `repo-policies.sh` | Applies the GitHub merge, branch and security policies to one repo |
+| `repo-policies.sh` | Applies the GitHub merge, branch and security policies to one repo, or checks it against them |
 | `standards/core.md` | The global standards every agent follows |
 | `standards/claude.md`, `codex.md`, `gemini.md` | The rules for one tool, joined after the core |
 | `install-standards.sh` | Joins the core with one tool file and installs them as a marked block |
@@ -56,6 +56,9 @@ repo also gets secret scanning, push protection and private vulnerability report
 
 It is safe to rerun on a repo whose settings drifted, and it keeps the CI checks the repo
 requires. It does not choose those checks or set up CodeQL, since both depend on the repo's code.
+
+Put `--check` before the repo name to list what differs and change nothing. It exits 0 when the
+repo follows the policies, 1 when something differs, and 2 when GitHub cannot be read.
 
 ## Markdown lint in VS Code
 
