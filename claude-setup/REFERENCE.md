@@ -87,7 +87,7 @@ it is not used here.
 
 ## Other useful facts
 
-- VS Code extension sessions run `--permission-mode acceptEdits`, which auto-applies Edit/Write file edits. Cycle with **Shift+Tab** to approve edits too. (Deny rules still hard-block destructive bash regardless of mode.)
+- VS Code extension sessions run `--permission-mode acceptEdits`, which auto-applies Edit/Write file edits. Cycle with **Shift+Tab** to approve edits too. (Deny rules still block the commands they list, in every mode.)
 - A broken `settings.json` (invalid JSON) silently disables **all** settings in that file — always validate after editing.
 - Settings precedence: managed → user (`~/.claude/settings.json`) → project (`.claude/settings.json`) → local (`.claude/settings.local.json`) → CLI flags. Allow/deny arrays merge across sources.
 

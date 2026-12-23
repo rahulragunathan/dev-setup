@@ -9,6 +9,15 @@ repo.
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-22
+
+### Changed
+
+- KI-34 and KI-35 filed from a security review of the whole repo: the cloud setup snippet runs the
+  hooks of any repo that is cloned, and gitleaks passes secrets in files Git treats as binary.
+- The README and `claude-setup` name both gaps, and no longer overstate what deny rules cover or
+  how private the folder list is.
+
 ## [1.12.0] - 2026-12-22
 
 ### Added

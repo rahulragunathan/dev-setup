@@ -81,7 +81,8 @@ jobs:
     uses: rahulragunathan/dev-setup/.github/workflows/tag-release.yml@main
 ```
 
-**A private repo** cannot have GitHub's secret scanning, so gitleaks does it. Copy
+**A private repo** cannot have GitHub's secret scanning, so gitleaks does it. It misses secrets in
+files Git treats as binary (KI-35). Copy
 `.githooks/pre-commit` from this repo, run `git config core.hooksPath .githooks` once in each
 clone, and add `.github/workflows/gitleaks.yml`:
 

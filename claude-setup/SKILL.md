@@ -166,7 +166,8 @@ the rules it wrote before, which it records in `~/.claude/blocked-folders.rules`
 to the user as it is, including any `missing folder:` line (still blocked, since Drive may not
 have synced it yet) and any `warning:` line. The output names a folder by its line in the list,
 never by its path. **Never open the list** to say which folder a line means: the user can look it
-up, and its paths must stay out of the transcript.
+up, and this skill must not put its paths in the transcript. Claude Code itself still can: in auto
+mode it may quote the deny rules, paths included, to the model.
 
 - **Exit 2 (`not set up: no list at …`) means there is no list, so nothing changed.** Deny rules
   from an earlier run stay in place, and whether they still cover the user's folders is not
@@ -258,7 +259,8 @@ environment selector under Cloud). Each half runs in its own subshell, so it can
 existing setup script. Both need github.com, which the default network level allows.
 
 - **gitleaks** is installed from a pinned release after its checksum matches. Git then takes
-  every repo's hooks from its `.githooks/` folder and ignores `.git/hooks`. The setting is global
+  every repo's hooks from its `.githooks/` folder and ignores `.git/hooks`. That includes a repo
+  someone else wrote, whose hooks can run as soon as it is cloned (KI-34). The setting is global
   because the script cannot count on the repo being cloned yet. If the install fails, the script
   warns and leaves the hook off, since the hook blocks every commit without gitleaks.
 - **The standards** come from the public dev-setup repository as data, and nothing in it is run.
