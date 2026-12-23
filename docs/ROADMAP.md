@@ -23,7 +23,7 @@ prepared, or `[Unreleased]` where none is. An
 item dropped rather than built moves to "Decisions taken and not taken". IDs are never
 reused. Nothing here looks backward — completed phases are CHANGELOG releases.
 
-**Last Updated**: 2026-11-30 (pre-setup batch)
+**Last Updated**: 2026-12-22 (KI-34 and KI-35 filed from a security review of the whole repo)
 
 ## Status
 
@@ -41,6 +41,8 @@ Most severe first, and within a severity the most likely first. Both scales and 
 | [KI-28](KNOWN_ISSUES.md#ki-28) | Edge cases in the settings helpers | Rare | High |
 | [KI-29](KNOWN_ISSUES.md#ki-29) | The private-folder list can be split or misread | Rare | High |
 | [KI-30](KNOWN_ISSUES.md#ki-30) | Edge cases in the plugin helpers and the cloud setup snippet | Rare | High |
+| [KI-34](KNOWN_ISSUES.md#ki-34) | The cloud setup snippet runs the hooks of any repo that is cloned | Rare | High |
+| [KI-35](KNOWN_ISSUES.md#ki-35) | The gitleaks hook and workflow pass some committed secrets | Rare | High |
 | [KI-31](KNOWN_ISSUES.md#ki-31) | Edge cases in bootstrap.sh's environment | Rare | Medium |
 | [KI-32](KNOWN_ISSUES.md#ki-32) | install-standards.sh keeps Python inside the shell script | Almost Always | Low |
 | [KI-33](KNOWN_ISSUES.md#ki-33) | Gaps in the dev-setup test suites | Likely | Low |

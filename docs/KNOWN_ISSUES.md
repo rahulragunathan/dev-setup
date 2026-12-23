@@ -243,6 +243,91 @@ output with `mktemp` in `~/.claude`.
 
 ---
 
+<a id="ki-34"></a>
+
+## KI-34 — The cloud setup snippet runs the hooks of any repo that is cloned
+
+**Severity:** High
+**Likelihood:** Rare
+**Path:** External Interference
+**Area:** Code
+**Where:** [SKILL.md](../claude-setup/SKILL.md) — `git config --global core.hooksPath .githooks`
+
+### What Happens
+
+The setting is global and the path is relative, so Git looks for `.githooks/` inside whatever
+repository it is working on. A cloned repo that ships `.githooks/post-checkout` gets it run during
+the clone, before anyone has read it. Git normally never runs hooks that come with a clone. The
+README's per-clone setting is not affected.
+
+### Steps To Reproduce
+
+Run on 2026-12-22 with a throwaway home folder:
+
+1. Run `git config --global core.hooksPath .githooks`.
+2. Clone a repository whose `.githooks/post-checkout` is executable and writes a file.
+3. Observed: the file is there as soon as the clone ends.
+
+### Example Scenario
+
+In a cloud session you ask Claude to look at someone's repository. Cloning it runs their code in the
+VM, with whatever access that session has, including to your GitHub repos.
+
+### Notes For A Fix
+
+Install a `pre-commit` that runs gitleaks in a fixed folder outside any repository, and set
+`core.hooksPath` to that absolute path. Update the check in step 4b and `cloud-gitleaks.bats`.
+Each cloud environment needs the new script pasted in. Until then, removing the
+`git config --global` line closes the hole; the `gitleaks` workflow still scans each push.
+
+**Source:** claude-opus-5-6 — security review of the whole repo, 2026-12-22.
+
+---
+
+<a id="ki-35"></a>
+
+## KI-35 — The gitleaks hook and workflow pass some committed secrets
+
+**Severity:** High
+**Likelihood:** Rare
+**Path:** Unusual Input
+**Area:** Code
+**Where:** [pre-commit](../.githooks/pre-commit) — `exec gitleaks git --pre-commit --staged --redact --no-banner`, [gitleaks.yml](../.github/workflows/gitleaks.yml) — `git --redact --no-banner --verbose`
+
+### What Happens
+
+Both read Git's text diff, so anything Git does not print as text is never scanned, and the scan
+reports no leaks. Every repo that uses the shared workflow or a copy of the hook is affected.
+
+- **Both pass:** a file marked `-diff` or `binary` in `.gitattributes`, a file with a NUL byte, and a
+  UTF-16 file.
+- **The hook passes** with `color.diff=always` in the Git config.
+- **The workflow passes** a secret that was added only in a merge commit. The hook blocks that one.
+
+### Steps To Reproduce
+
+Run on 2026-12-22 with gitleaks 8.30.1 and a made-up GitHub token:
+
+1. Commit the token in a plain text file. Observed: the hook blocks it and the scan fails, as they
+   should.
+2. Repeat for each case above. Observed: "no leaks found".
+
+### Example Scenario
+
+A notebook is marked `binary` to keep diffs short, and one cell holds an API key. A private repo has
+no GitHub secret scanning behind this, so nothing reports it.
+
+### Notes For A Fix
+
+In the workflow, add `--log-opts="--all --full-history --text -m"`. That caught the `-diff` case; the
+others were not retried with it, and `--text` cannot help with UTF-16. In the hook, scan the
+staged files themselves instead of the diff. Copies of the hook in other repos need the same
+change.
+
+**Source:** claude-opus-5-6 — security review of the whole repo, 2026-12-22.
+
+---
+
 <a id="ki-31"></a>
 
 ## KI-31 — Edge cases in bootstrap.sh's environment
